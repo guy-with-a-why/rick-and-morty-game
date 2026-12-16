@@ -13,11 +13,12 @@ import { KitchenWalk } from './kitchen-walk'
 import { garage } from './garage'
 import { Motion, dt, eyeOffset } from './motion'
 import type { Mixer } from './audio'
+import { touchControls } from './touch'
 import { Soundscape } from './soundscape'
 
 const canvas = document.querySelector('canvas')!
 const menu = document.querySelector('main')!
-const play = document.querySelector('button')!
+const play = menu.querySelector('button')!
 const status = document.querySelector('#error')!
 const aim = document.querySelector<HTMLElement>('#aim')!
 const debug = document.querySelector('pre')!
@@ -64,8 +65,9 @@ export async function main(audio: Mixer) {
     redraw = true
     camera.aspect = innerWidth / innerHeight
     camera.updateProjectionMatrix()
-    // Bound Retina supersampling to the 1080p pixel budget.
-    const budget = Math.sqrt((1920 * 1080) / (innerWidth * innerHeight))
+    // Limit the cost of the multisampled scene and portal views on high-DPI screens.
+    const pixels = document.documentElement.classList.contains('touch') ? 1280 * 720 : 1920 * 1080
+    const budget = Math.sqrt(pixels / (innerWidth * innerHeight))
     renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6, budget))
     renderer.setSize(innerWidth, innerHeight, false)
   }
@@ -95,12 +97,37 @@ export async function main(audio: Mixer) {
     time = 0
   const prev = new T.Vector3().copy(sim.position)
   const curr = prev.clone()
+  const portrait = matchMedia('(orientation: portrait)')
+  const touch = touchControls({
+    look,
+    turnItem: art.turnProp,
+    primary: () => activate('left'),
+    release: () => art.equipment.release(),
+    link: () => activate('right'),
+    clear,
+    use,
+    jump: () => { jump = true },
+    item: () => switchItem(1, performance.now()),
+    inspect: () => {
+      if (touch.inspecting) {
+        audio.cue('draw', 0.13, 1.14)
+        tell('Swipe to turn the item · Tap Inspect to finish', 3)
+      } else until = 0
+    },
+    light,
+    sound: () => document.querySelector<HTMLInputElement>('#sound-toggle')!.click(),
+    pause,
+  })
+  portrait.addEventListener('change', () => {
+    if (portrait.matches && touch.active) pause()
+  })
   function pause() {
     if (!playing) return
     redraw = true
     playing = false
     audio.play(false)
     keys.clear()
+    if (touch.active) touch.hide()
     art.equipment.release()
     jump = false
     menu.hidden = false
@@ -114,8 +141,16 @@ export async function main(audio: Mixer) {
     status.textContent = 'Mouse capture failed. Click again or open in a desktop browser.'
   }
   play.onclick = async () => {
+    const touchMode = document.documentElement.classList.contains('touch')
+    if (touchMode && portrait.matches) return
     status.textContent = ''
     audio.unlock()
+    if (touchMode) {
+      touch.select(art.equipment.selected)
+      touch.show()
+      startPlaying()
+      return
+    }
     try {
       await canvas.requestPointerLock()
     } catch {
@@ -124,33 +159,48 @@ export async function main(audio: Mixer) {
   }
   document.addEventListener('pointerlockerror', lockError)
   document.addEventListener('pointerlockchange', () => {
-    if (document.pointerLockElement !== canvas) {
-      pause()
-      return
-    }
+    if (touch.active) return
+    if (document.pointerLockElement === canvas) startPlaying()
+    else pause()
+  })
+  function startPlaying() {
     playing = true
     audio.play(true)
     if (!started) {
       started = true
       audio.cue('draw', 0.26)
-      tell('Left click a clear wall to visit the lab  ·  Right click to link  ·  R to clear', 3)
+      tell(touch.active ? 'Aim at a clear wall and tap Portal to visit the lab'
+        : 'Left click a clear wall to visit the lab  ·  Right click to link  ·  R to clear', 3)
     }
     previousTime = performance.now()
     menu.hidden = true
     aim.hidden = false
     status.textContent = ''
-  })
+  }
   window.addEventListener('blur', pause)
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) pause()
   })
   window.addEventListener('mousemove', (e) => {
-    if (!playing) return
-    art.turn(e.movementX, e.movementY)
-    yaw -= e.movementX * 0.002
-    pitch = T.MathUtils.clamp(pitch - e.movementY * 0.002, -1.54, 1.54)
+    if (playing && !touch.active) look(e.movementX, e.movementY)
   })
+  function look(dx: number, dy: number) {
+    art.turn(dx, dy)
+    yaw -= dx * 0.002
+    pitch = T.MathUtils.clamp(pitch - dy * 0.002, -1.54, 1.54)
+  }
+  function clear() {
+    art.interrupt()
+    if (!portals.active && (portals.pending || portals.anchor)) audio.cue('fold', 0.38, 1.18)
+    portals.close()
+    until = 0
+  }
+  function light() {
+    audio.cue('click', 0.22)
+    tell(art.cycle(), 0.9)
+  }
   function use() {
+    art.interrupt()
     if (room === 'lab') {
       if (!lab.use(curr, yaw)) return reject('Face a nearby lab control')
       until = 0
@@ -174,16 +224,8 @@ export async function main(audio: Mixer) {
       pause()
       return
     }
-    if (e.code === 'KeyR' || e.code === 'KeyE') art.interrupt()
-    if (!e.repeat && e.code === 'KeyR') {
-      if (!portals.active && (portals.pending || portals.anchor)) audio.cue('fold', 0.38, 1.18)
-      portals.close()
-      until = 0
-    }
-    if (!e.repeat && e.code === 'KeyL') {
-      audio.cue('click', 0.22)
-      tell(art.cycle(), 0.9)
-    }
+    if (!e.repeat && e.code === 'KeyR') clear()
+    if (!e.repeat && e.code === 'KeyL') light()
     if (!e.repeat && e.code === 'KeyF') audio.cue('draw', 0.13, 1.14)
     if (!e.repeat && e.code === 'KeyE') use()
     keys.add(e.code)
@@ -192,11 +234,15 @@ export async function main(audio: Mixer) {
   window.addEventListener('wheel', (event) => {
     if (!playing || !event.deltaY) return
     if (keys.has('KeyF')) art.turnProp(event.deltaY)
-    else if (art.equipment.scroll(event.deltaY, event.timeStamp)) {
+    else switchItem(event.deltaY, event.timeStamp)
+  })
+  function switchItem(delta: number, timestamp: number) {
+    if (art.equipment.scroll(delta, timestamp)) {
+      if (touch.active) touch.select(art.equipment.selected)
       audio.cue('draw', 0.32)
       until = 0
     }
-  })
+  }
   window.addEventListener('keyup', (e) => keys.delete(e.code))
   function tell(message: string, seconds = 1.5) {
     notice.textContent = message
@@ -218,24 +264,27 @@ export async function main(audio: Mixer) {
   })
   document.addEventListener('mousedown', (e) => {
     if (!playing || document.pointerLockElement !== canvas) return
-    if (e.button !== 0 && e.button !== 2) return
+    if (e.button === 0 || e.button === 2) activate(e.button === 2 ? 'right' : 'left')
+  })
+  function activate(button: 'left' | 'right') {
     art.interrupt()
     if (!art.equipment.portalReady) {
-      if (e.button === 0) art.equipment.press(time)
+      if (button === 'left') art.equipment.press(time)
       return
     }
     const site = aimAt()
     if (!site) return reject('Aim at a clear wall')
-    const issue = portals.request(site, time, e.button === 2 ? 'right' : 'left')
+    const issue = portals.request(site, time, button)
     if (issue) return reject(issue)
-    audio.cue('launch', 0.62, (e.button === 2 ? 1.16 : 0.97) + Math.random() * 0.06)
+    audio.cue('launch', 0.62, (button === 'right' ? 1.16 : 0.97) + Math.random() * 0.06)
     if (!portals.pending) audio.cue('signal', 0.32, 1.22, site.origin)
     ending = undefined
     art.trigger(time)
-    if (!portals.pending) tell('Left click another spot to complete the link', 3)
+    if (!portals.pending) tell(touch.active ? 'Aim elsewhere and tap Portal to finish the link'
+      : 'Left click another spot to complete the link', 3)
     else if (!portals.forming(room, time).length) tell('Retuning portal…', Math.min(delay, 10))
     else until = 0
-  })
+  }
   const down = (key: string) => Number(keys.has(key))
   function frame(now: number) {
     const elapsed = Math.max(0, now - previousTime)
@@ -243,6 +292,9 @@ export async function main(audio: Mixer) {
     requestAnimationFrame(frame)
     if (!playing && !redraw) return
     redraw = false
+    const forward = down('KeyW') - down('KeyS') + touch.motion.forward
+    const right = down('KeyD') - down('KeyA') + touch.motion.right
+    const inspecting = keys.has('KeyF') || touch.inspecting
     if (playing) {
       lag += Math.min(0.1, elapsed / 1000)
       while (lag >= dt) {
@@ -258,11 +310,11 @@ export async function main(audio: Mixer) {
         const jumped = jump && sim.grounded
         sim.step(
           {
-            forward: down('KeyW') - down('KeyS'),
-            right: down('KeyD') - down('KeyA'),
+            forward,
+            right,
             yaw,
             jump,
-            sprint: keys.has('ShiftLeft') || keys.has('ShiftRight'),
+            sprint: touch.motion.sprint || keys.has('ShiftLeft') || keys.has('ShiftRight'),
           },
           paths.map((path) => path.from),
           portals.forming(room, time).map((fx) => fx.gate),
@@ -310,9 +362,9 @@ export async function main(audio: Mixer) {
       time,
       room,
       camera,
-      sim.grounded && Math.abs(down('KeyW') - down('KeyS')) + Math.abs(down('KeyD') - down('KeyA')) > 0,
+      sim.grounded && (forward !== 0 || right !== 0),
       spill,
-      keys.has('KeyF'),
+      inspecting,
       sim.grounded,
       reducedMotion.matches,
       room === 'lab' && lab.reading(curr, yaw),
@@ -350,11 +402,12 @@ export async function main(audio: Mixer) {
     }
     const targeting = playing && art.equipment.portalReady
     const candidate = targeting ? aimAt() : undefined
-    aim.hidden = !targeting || keys.has('KeyF')
+    aim.hidden = !targeting || inspecting
     aim.classList.toggle('valid', !!candidate)
-    const hint = playing && time >= until
+    let hint = playing && time >= until
       ? (room === 'garage' ? house.hint(camera) : lab.hint(curr, yaw))
       : ''
+    if (touch.active && hint) hint = hint.replace(/^E\s+(?:·\s+)?/, 'Use · ')
     if (hint && notice.textContent !== hint) notice.textContent = hint
     notice.hidden = !playing || (time >= until && !hint)
     if (!debug.hidden) {

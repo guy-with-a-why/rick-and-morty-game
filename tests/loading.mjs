@@ -44,7 +44,7 @@ try {
   await page.waitForTimeout(500)
   assert.ok(await loading.isVisible())
   assert.equal(await page.evaluate(() => window.programs), 0)
-  assert.ok(await page.locator('button').isDisabled())
+  assert.ok(await page.locator('main button').isDisabled())
   assert.equal(await enter.count(), 0)
   assert.deepEqual(await loading.locator('img').evaluateAll(imgs => imgs.map(img => img.naturalWidth > 0)),
     [true, true, true])

@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>The Garage</title>
     <meta name="description" content="Explore the Smith house with Morty and open a portal to the underground lab in this unofficial first-person Rick and Morty fan game." />
     <meta property="og:type" content="website" />
@@ -37,6 +37,7 @@
       <div class="panel">
         <section>
           <h1>THE GARAGE</h1>
+          <p class="touch-help">Drag the stick to move. Push it to the edge to sprint. Swipe to look around.</p>
           <div class="actions">
             <button disabled>
               <span>Enter garage</span>
@@ -67,6 +68,42 @@
         </aside>
       </div>
     </main>
+    <div id="touch-controls" hidden>
+      <div class="tools">
+        <button data-action="pause" aria-label="Pause">
+          <svg viewBox="0 0 24 24"><path stroke-width="4" d="M8 5v14M16 5v14"/></svg>
+        </button>
+        <button data-action="sound" aria-label="Sound">
+          <svg viewBox="0 0 24 24">
+            <path d="M3 9h4l5-4v14l-5-4H3Z"/>
+            <path class="waves" d="M16 9q3 3 0 6M19 6q6 6 0 12"/>
+            <path class="mute" d="m16 10 5 5m0-5-5 5"/>
+          </svg>
+        </button>
+        <button data-action="light" aria-label="Change lighting">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
+        </button>
+      </div>
+      <div class="items">
+        <button data-action="clear">Clear</button>
+        <button data-action="inspect" aria-pressed="false">Inspect</button>
+        <button data-action="item" aria-label="Switch item">
+          <svg viewBox="0 0 24 24"><path d="M4 8h16l-4-4M20 16H4l4 4"/></svg>Item
+        </button>
+      </div>
+      <div id="stick" aria-label="Move">
+        <svg viewBox="0 0 24 24"><path d="m6 12 6-5 6 5m-12 5 6-5 6 5"/></svg>
+        <div></div>
+      </div>
+      <div class="abilities">
+        <button data-action="link">Link</button>
+        <button data-action="primary">Portal</button>
+        <button data-action="use">Use</button>
+        <button data-action="jump">
+          <svg viewBox="0 0 24 24"><path d="M12 16V4m-6 6 6-6 6 6M5 20h14"/></svg>Jump
+        </button>
+      </div>
+    </div>
     <pre hidden></pre>
     <div id="loading" role="status">
       <img class="sunset" src="/loading/sunset.webp" alt="" />
@@ -82,6 +119,17 @@
           <circle cx="33" cy="5" r="1.7"/><circle cx="5" cy="32" r="1.2"/>
         </svg>
       </div>
+    </div>
+    <div id="rotate" role="status">
+      <svg viewBox="0 0 96 96" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <g transform="rotate(-45 48 48)">
+          <rect x="30" y="13" width="36" height="70" rx="6"/>
+          <path d="M44 75h8"/>
+        </g>
+        <path d="M8 54a40 40 0 0 0 34 34L32 78m10 10-13 3M88 42A40 40 0 0 0 54 8l10 10M54 8l13-3"/>
+      </svg>
+      <h2>Rotate your device</h2>
+      <p>Turn your screen sideways to play<br/>The Garage in landscape mode.</p>
     </div>
     <script type="module" src="/src/start.ts"></script>
   </body>

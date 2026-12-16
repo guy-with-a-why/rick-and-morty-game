@@ -2,6 +2,15 @@ import { Mixer } from './audio'
 
 const loading = document.querySelector<HTMLElement>('#loading')!
 const menu = document.querySelector('main')!
+const play = menu.querySelector('button')!
+const coarse = matchMedia('(pointer: coarse)')
+const setTouch = (enabled: boolean) => document.documentElement.classList.toggle('touch', enabled)
+setTouch(coarse.matches)
+coarse.addEventListener('change', () => {
+  if (!menu.hidden) setTouch(coarse.matches)
+})
+// A laptop with a touchscreen can start with either input.
+play.addEventListener('pointerdown', event => setTouch(event.pointerType === 'touch' || coarse.matches))
 
 // Rotate the opening picture in this tab so fast refreshes show all three.
 const pictures = Array.from(loading.querySelectorAll('img'))
@@ -29,7 +38,7 @@ async function start() {
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
     await loading.animate({ opacity: [1, 0] }, { duration: 420, easing: 'ease-out', fill: 'forwards' }).finished
   }
-  menu.querySelector('button')!.disabled = false
+  play.disabled = false
 }
 
 start().catch(error => {

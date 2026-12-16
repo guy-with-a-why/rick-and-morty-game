@@ -4,12 +4,25 @@ An unofficial, first-person *Rick and Morty* fan game. Explore the Smith house w
 
 ## Play locally
 
-Use Node.js 22.23 or newer, npm, and desktop Chrome with WebGL 2 and a mouse.
+Use Node.js 22.23 or newer and npm to run the local server. The game requires WebGL 2. Play with a keyboard and mouse in desktop Chrome or with touch controls in landscape on a phone or tablet.
 
 ```sh
 npm ci
 npm run dev
 ```
+
+To test on a phone on the same trusted Wi-Fi network, run `npm run dev -- --host 0.0.0.0` and open Vite’s Network URL on the phone.
+
+### Touch controls
+
+Turn the device sideways and tap **Enter garage**. Drag the left stick to walk and push it to the edge to sprint. Swipe the scene to look around.
+
+- Tap **Portal** while aiming at a clear wall to visit the lab. For a local pair, tap **Link** on the first wall and **Portal** on the second. **Clear** closes portals.
+- Tap **Use** to interact with nearby objects and **Jump** to jump.
+- Tap **Item** to switch equipment. The primary button changes with the item. Tap **Inspect**, swipe horizontally to turn the item, then tap **Inspect** again to finish.
+- The upper-left buttons pause the game, toggle sound and change lighting. Turning upright also pauses play. Rotate back and tap **Resume** to continue.
+
+### Keyboard and mouse
 
 Open the address Vite prints and click **Enter garage**. Walk toward the open garage door and aim at a clear side wall. When the ring turns green, left-click and walk through. The same portal brings you home.
 
@@ -26,7 +39,7 @@ Sound starts enabled at your last audible volume, or 80% on first play. The load
 
 The original sound effects, ambience and title music are synthesized offline. The ready-to-play audio is included in the repository. To regenerate it after editing the synthesis, run `node tools/sound-bank.mjs` with FFmpeg and its libopus encoder installed. Run `npm run build && node tests/audio.mjs` to check playback in Chrome.
 
-Run `npm test` for the unit tests. Use `npm run build` to create `dist/` and `npm run preview` to play that build locally.
+Run `npm test` for the unit tests. Run `npm run build && node tests/mobile.mjs` to check touch input and rotation in Chrome mobile emulation. Use `npm run build` to create `dist/` and `npm run preview` to play that build locally.
 
 ## Credits
 
