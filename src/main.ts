@@ -7,6 +7,7 @@ import { underground } from './underground'
 import { LabActions } from './lab-actions'
 import { type Room } from './layout'
 import { Pair, Passage, Portals, exits, placement } from './portals'
+import { PortalTransit } from './portal-transit'
 import { PortalView } from './portal-view'
 import { loadArt } from './art'
 import { KitchenWalk } from './kitchen-walk'
@@ -58,6 +59,7 @@ export async function main(audio: Mixer) {
     return { animateLab, art: await models }
   })
   const soundscape = new Soundscape(audio, house, lab, walk, art)
+  const transit = new PortalTransit()
   const portalView = new PortalView(renderer, scenes)
   const camera = new T.PerspectiveCamera(67, 1, 0.04, 130)
   let redraw = true
@@ -332,6 +334,7 @@ export async function main(audio: Mixer) {
           curr.copy(sim.position)
           crossing = view
           prev.copy(view.map(prev))
+          transit.cross(view, time + dt)
           portals.crossed()
           transfers++
           ending = undefined
@@ -456,15 +459,23 @@ export async function main(audio: Mixer) {
         'BREEZE  ' + (reducedMotion.matches ? 'still' : 'active'),
       ].join('\n')
     }
+    let pull = 0
     if (crossing && crossing.to.depth(camera.position) < 0) {
       const reverse = new Passage(crossing.to, crossing.from)
       camera.position.copy(reverse.map(camera.position))
       camera.rotation.y -= crossing.rotation
+      pull = transit.update(camera, crossing.from.room, pair, time, reducedMotion.matches)
       portalView.render(camera, crossing.from.room, time, pair)
       camera.position.copy(crossing.map(camera.position))
       camera.rotation.y += crossing.rotation
-    } else portalView.render(camera, room, time, pair, fx)
-    if (started) art.render(renderer, camera)
+    } else {
+      pull = transit.update(camera, room, pair, time, reducedMotion.matches)
+      portalView.render(camera, room, time, pair, fx)
+    }
+    if (started) {
+      transit.render(renderer)
+      art.render(renderer, camera, pull)
+    }
   }
   // Use the real illustrated render target, including shadows and outlines.
   await nextFrame()
@@ -474,6 +485,7 @@ export async function main(audio: Mixer) {
   art.update(0, room, camera, false, [], false, sim.grounded, reducedMotion.matches)
   await portalView.compile(camera)
   drawAll(scenes.garage, () => portalView.render(camera, 'garage', 0))
+  transit.render(renderer, true)
   art.warmup(renderer, camera)
   await nextFrame()
   camera.position.set(0, 1.66, 2)

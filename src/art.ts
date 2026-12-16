@@ -291,7 +291,10 @@ export async function loadArt(scenes: Record<Room, T.Scene>, worlds: Record<Room
       this.render(renderer, camera)
       adjust(idle)
     },
-    render(renderer: T.WebGLRenderer, camera: T.PerspectiveCamera) {
+    render(renderer: T.WebGLRenderer, camera: T.PerspectiveCamera, pull = 0) {
+      // The hands drop into the slipstream and settle as the exit clears.
+      lens.position.y = 0.19 * pull
+      lens.rotation.z = 0.12 * pull
       lens.aspect = camera.aspect
       lens.updateProjectionMatrix()
       const clear = renderer.autoClear

@@ -10,6 +10,7 @@ import {
   type WebGLRenderTarget,
 } from 'three'
 import { PortalView } from '../src/portal-view'
+import { PortalTransit } from '../src/portal-transit'
 import RAPIER from '@dimforge/rapier3d-compat'
 import { Motion, type Input } from '../src/motion'
 import { Passage, Portals, clear, exits, placement, Pair, other } from '../src/portals'
@@ -600,4 +601,50 @@ test('the same wall stays available from the workbench and the driveway end of t
     near(g.normal.x, -1)
   }
   assert.equal(placement('garage', new Vector3(4.5, 1.66, -3.64), new Vector3(1, 0, 0)), undefined)
+})
+
+test('world transit follows the eye into the gate and clears without changing the camera', () => {
+  const transit = new PortalTransit()
+  const camera = new PerspectiveCamera()
+  const world = new Pair(wall, lab)
+  camera.position.copy(eye)
+  camera.rotation.y = -Math.PI / 2
+  const approach = (depth: number) => {
+    camera.position.x = wall.origin.x - depth
+    return transit.update(camera, 'garage', world, 1, false)
+  }
+  assert.equal(approach(2), 0)
+  assert.equal(approach(0.67), 0)
+  near(approach(0.3625), 0.5)
+  assert.equal(approach(0.06), 1)
+  near(approach(0.3625), 0.5)
+  assert.equal(approach(1.5), 0)
+  const position = camera.position.clone()
+  const orientation = camera.quaternion.clone()
+  transit.cross(world.paths[0], 2)
+  assert.equal(transit.update(camera, 'lab', world, 2, false), 1)
+  near(transit.update(camera, 'lab', undefined, 2.17, false), 0.5)
+  assert.ok(transit.update(camera, 'lab', undefined, 2.30, false) > 0)
+  assert.equal(transit.update(camera, 'lab', world, 2.31, false), 0)
+  assert.ok(position.equals(camera.position))
+  assert.ok(orientation.equals(camera.quaternion))
+})
+
+test('transit leaves local links, off-axis views and reduced motion alone', () => {
+  const transit = new PortalTransit()
+  const camera = new PerspectiveCamera()
+  camera.position.copy(eye)
+  camera.position.x = wall.origin.x - 0.2
+  const world = new Pair(wall, lab)
+  const local = new Pair(wall, exits.garage[2])
+  assert.equal(transit.update(camera, 'garage', world, 0, false), 0)
+  camera.rotation.y = -Math.PI / 2
+  assert.equal(transit.update(camera, 'garage', world, 1, true), 0)
+  transit.cross(local.paths[0], 2)
+  assert.equal(transit.update(camera, 'garage', local, 2, false), 0)
+  transit.cross(world.paths[0], 3)
+  assert.equal(transit.update(camera, 'lab', world, 3, true), 0)
+  assert.equal(transit.update(camera, 'lab', world, 3.1, false), 0)
+  camera.position.y += 3.2
+  assert.equal(transit.update(camera, 'garage', world, 4, false), 0)
 })
