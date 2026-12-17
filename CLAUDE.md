@@ -9,7 +9,8 @@ These rules hold for every session, local or cloud. Issues live on `guy-with-a-w
 - File every bug or regression you find as an issue, even if you fix it.
 
 ## Quality
-- 60 FPS minimum: p95 frame cost at or under 16.7 ms and at least 57 FPS in every scene of `npm run test:perf` (ADR 3). Run it with `ENFORCE_FPS=1` on a GPU before tagging a release.
+- The port must hold 60 FPS: p95 frame cost at or under 16.7 ms and at least 57 FPS in every scene of `npm run test:perf` (ADR 3).
+- Until the port, the TypeScript game gets no performance tuning. Run `npm run test:perf` on a GPU before tagging a release and put its numbers in the release notes. A miss doesn't block the tag (ADR 11).
 - Budgets and floors in `tests/budget.json` only move towards better numbers.
 - The aim is a game that plays well in any browser on modest hardware.
 
