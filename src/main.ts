@@ -153,7 +153,17 @@ export async function main(audio: Mixer) {
     audio.play(false)
     status.textContent = 'Mouse capture failed. Click again or open in a desktop browser.'
   }
-  play.onclick = async () => {
+  // A touch starts on release. After a rotation with fingers down, the browser may never turn the tap into a click.
+  let touchStart = -Infinity
+  play.addEventListener('pointerup', (e) => {
+    if (e.pointerType !== 'touch') return
+    touchStart = e.timeStamp
+    void begin()
+  })
+  play.onclick = (e) => {
+    if (e.timeStamp - touchStart > 600) void begin()
+  }
+  async function begin() {
     const touchMode = document.documentElement.classList.contains('touch')
     if (touchMode && portrait.matches) return
     status.textContent = ''
