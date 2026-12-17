@@ -51,6 +51,10 @@
     }
   },
   "engine": {
-    "coverageLines": 90
+    "coverageLines": 90,
+    "wasmBytes": {
+      "webgl2": 19140000,
+      "webgpu": 17500000
+    }
   }
 }
