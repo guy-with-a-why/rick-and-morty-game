@@ -45,7 +45,7 @@ Run `npm test` for the unit tests. Run `npm run build && node tests/mobile.mjs` 
 
 CI runs the type check, audit, CodeQL, `npm run coverage`, `npm run test:smoke` and the performance budget on every push. A self-hosted GPU runner then runs the gameplay suites and gates 60 FPS. [ADR 1](docs/adr/0001-ci-quality-gates.md), [ADR 2](docs/adr/0002-gpu-runner.md), [ADR 3](docs/adr/0003-frame-cost.md) and [ADR 4](docs/adr/0004-clear-known-misses-with-headroom.md) set out what each gate covers. [`docs/baseline.md`](docs/baseline.md) has the numbers to beat.
 
-[ADR 5](docs/adr/0005-host-on-cloudflare-workers.md) puts hosting on Cloudflare Workers static assets.
+[ADR 5](docs/adr/0005-host-on-cloudflare-workers.md) puts hosting on Cloudflare Workers static assets. Once every gate on `main` passes, CI deploys the build to staging with `wrangler deploy --env staging`. Set `CROSS_ORIGIN_ISOLATED=1` at build time to serve COOP and COEP headers.
 
 The browser suites use Google Chrome by default. Set `CHROME_CHANNEL=bundled` to use Playwright's headless shell after `npx playwright-core install chromium-headless-shell`. Without a GPU they render on SwiftShader, which is too slow for the gameplay suites. Set `GPU=nvidia` or `GPU=integrated` to render headless on a Linux GPU. `npm run test:perf` samples the full route, and `ENFORCE_FPS=1` fails any scene that misses 60 FPS.
 

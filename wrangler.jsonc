@@ -1,0 +1,13 @@
+// Static assets only, with no Worker script (ADR 5). Production deploys from tags, staging from `main`.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "the-garage",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./dist" },
+  "env": {
+    "staging": {
+      "name": "the-garage-staging",
+      "assets": { "directory": "./dist" }
+    }
+  }
+}
