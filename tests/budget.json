@@ -4,5 +4,48 @@
     "branches": 98,
     "functions": 91.5,
     "unloaded": 63
+  },
+  "performance": {
+    "frameTargetP95Ms": 17.5,
+    "loadBytes": 28547363,
+    "mainChunkBytes": 5741238,
+    "scenes": {
+      "bench": {
+        "draws": 183,
+        "triangles": 412376
+      },
+      "house": {
+        "draws": 922,
+        "triangles": 1781580
+      },
+      "driveway": {
+        "draws": 143,
+        "triangles": 458173
+      },
+      "street": {
+        "draws": 107,
+        "triangles": 328290
+      },
+      "linked": {
+        "draws": 1146,
+        "triangles": 2363716
+      },
+      "kitchen": {
+        "draws": 397,
+        "triangles": 1036291
+      },
+      "stairs": {
+        "draws": 455,
+        "triangles": 985920
+      },
+      "landing": {
+        "draws": 403,
+        "triangles": 1053018
+      },
+      "balcony-glass": {
+        "draws": 144,
+        "triangles": 404737
+      }
+    }
   }
 }

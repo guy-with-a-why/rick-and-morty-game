@@ -1,6 +1,6 @@
-import { chromium } from 'playwright-core'
+import { launch, startup } from './chrome.mjs'
 import { preview } from 'vite'
-import { mkdir } from 'node:fs/promises'
+import { mkdir, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 
 // A short, repeatable rendering sample, separate from the traversal tests.
@@ -9,10 +9,14 @@ const outDir = process.argv[2] || 'dist'
 const width = Number(process.env.WIDTH || 1920),
   height = Number(process.env.HEIGHT || 1080)
 const frames = Number(process.env.FRAMES || 90)
+const warm = Number(process.env.WARM || 15)
+// ROUTE=spawn samples only the three views from the spawn point.
+const route = process.env.ROUTE || 'full'
+const report = { route, viewport: [width, height], frames, scenes: {} }
 const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', port: 0 } })
 let browser
-try {
-  browser = await chromium.launch({ channel: 'chrome', headless: true })
+async function measure() {
+  browser = await launch()
   const page = await browser.newPage({
     viewport: { width, height },
     deviceScaleFactor: Number(process.env.DPR || 1),
@@ -44,9 +48,25 @@ try {
   })
   const start = Date.now()
   await page.goto(server.resolvedUrls.local[0] + '?seed=42&telemetry')
-  await page.getByRole('button', { name: 'Enter garage' }).click()
+  const enter = page.getByRole('button', { name: 'Enter garage' })
+  await enter.waitFor(startup)
+  await page.waitForFunction(() => !document.querySelector('main button').disabled, undefined, startup)
+  report.load = {
+    ms: Date.now() - start,
+    ...(await page.evaluate(() => {
+      const entries = [...performance.getEntriesByType('navigation'), ...performance.getEntriesByType('resource')]
+      return {
+        bytes: entries.reduce((sum, entry) => sum + entry.encodedBodySize, 0),
+        requests: entries.length,
+        heapBytes: performance.memory?.usedJSHeapSize,
+      }
+    })),
+  }
+  await enter.click()
   await page.waitForFunction(
     () => document.pointerLockElement && document.querySelector('pre').textContent.includes('ground'),
+    undefined,
+    startup,
   )
   const details = await page.evaluate(() => {
     const gl = document.querySelector('canvas').getContext('webgl2')
@@ -56,17 +76,12 @@ try {
       size: [gl.drawingBufferWidth, gl.drawingBufferHeight],
     }
   })
-  console.log({
-    outDir,
-    cpu: os.cpus()[0].model,
-    chrome: browser.version(),
-    ...details,
-    startMs: Date.now() - start,
-  })
+  report.machine = { cpu: os.cpus()[0].model, chrome: browser.version(), ...details }
+  console.log({ outDir, ...report.machine, ...report.load })
   await mkdir('test-results', { recursive: true })
   async function sample(name, yaw, pitch, sweep = 0.15) {
     const stats = await page.evaluate(
-      async ({ yaw, pitch, sweep, frames }) => {
+      async ({ yaw, pitch, sweep, frames, warm }) => {
         const read = () => document.querySelector('pre').textContent.split('\n')[4].split(/\s+/).map(Number)
         const next = () => new Promise(requestAnimationFrame)
         const turn = (y, p) => {
@@ -79,7 +94,7 @@ try {
           )
         }
         turn(yaw, pitch)
-        for (let i = 0; i < 15; i++) await next()
+        for (let i = 0; i < warm; i++) await next()
         let prev = await next()
         window.resetStats()
         const samples = []
@@ -97,19 +112,22 @@ try {
           fps: +((1000 * frames) / samples.reduce((sum, s) => sum + s.ms, 0)).toFixed(1),
           medianMs: +percentile('ms', 0.5).toFixed(1),
           p95Ms: +percentile('ms', 0.95).toFixed(1),
+          p99Ms: +percentile('ms', 0.99).toFixed(1),
           triangles: Math.round(percentile('triangles', 0.5)),
           draws: percentile('calls', 0.5),
         }
       },
-      { yaw, pitch, sweep, frames },
+      { yaw, pitch, sweep, frames, warm },
     )
     if (errors.length) throw new AggregateError(errors, 'Rendering errors')
+    report.scenes[name] = stats
     console.log(name, stats)
-    await page.screenshot({ path: 'test-results/perf-' + name + '.png' })
+    await page.screenshot({ path: 'test-results/perf-' + name + '.png', ...startup })
   }
   await sample('bench', 0.88, -0.185)
   await sample('house', -1.1, -0.12)
   await sample('driveway', Math.PI, 0.04)
+  if (route === 'spawn') return
   // Release the movement key in the page on the first frame across each
   // waypoint so a slow run doesn't overshoot narrow doorways over CDP.
   async function walk(yaw, axis, goal) {
@@ -191,6 +209,10 @@ try {
   await walk(east, 1, 23.84)
   await walk(Math.PI, 3, -3.04)
   await sample('balcony-glass', Math.PI, -0.06)
+}
+try {
+  await measure()
+  await writeFile('test-results/performance.json', JSON.stringify(report, null, 2) + '\n')
 } finally {
   await browser?.close()
   await server.close()

@@ -10,8 +10,10 @@
     "preview": "vite preview --host 127.0.0.1",
     "test": "node --import tsx --test tests/*.test.ts",
     "coverage": "node tests/coverage.mjs",
+    "test:smoke": "node tests/smoke.mjs",
     "test:browser": "npm run build && node tests/browser.mjs",
-    "test:residence": "npm run build && node tests/residence.mjs"
+    "test:residence": "npm run build && node tests/residence.mjs",
+    "test:perf": "npm run build && node tests/performance.mjs && node tests/budget.mjs"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",
