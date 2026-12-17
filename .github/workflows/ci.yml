@@ -94,7 +94,7 @@ jobs:
           path: test-results/
 
   # Each suite and season is its own job, so "Re-run failed jobs" repeats only what failed.
-  # The one GPU runner takes them in order, quickest first.
+  # The one GPU runner takes them one at a time, in no fixed order.
   gpu-suite:
     name: GPU ${{ matrix.suite }}
     # A fork's pull request must never reach the self-hosted runner.
@@ -104,7 +104,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [loading, audio, mobile, browser, underground, residence]
+        suite: [browser, residence, underground, mobile, loading, audio]
     env:
       CHROME_CHANNEL: bundled
       GPU: nvidia
