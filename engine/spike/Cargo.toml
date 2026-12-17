@@ -1,0 +1,44 @@
+# The #16 spike: the garage in Bevy on the web. It sits outside the gated workspace on purpose.
+[package]
+name = "garage-spike"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.97.1"
+license = "MIT"
+publish = false
+
+[workspace]
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[features]
+default = ["webgl2"]
+webgl2 = ["bevy/webgl2"]
+webgpu = ["bevy/webgpu"]
+
+[dependencies]
+bevy = { version = "=0.20.1", default-features = false, features = [
+    "std",
+    "default_app",
+    "bevy_winit",
+    "bevy_render",
+    "bevy_core_pipeline",
+    "bevy_pbr",
+    "bevy_post_process",
+    "tonemapping_luts",
+    "zstd_rust",
+    "multi_threaded",
+] }
+bevy_rapier3d = { version = "=0.37.0", default-features = false, features = ["dim3"] }
+garage-core = { path = "../core" }
+wasm-bindgen = "=0.2.130"
+web-sys = { version = "0.3", features = ["Window", "Location", "Document", "MouseEvent", "KeyboardEvent", "Event", "EventTarget"] }
+js-sys = "0.3"
+
+[profile.release]
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = "debuginfo"

@@ -35,7 +35,8 @@ async function measure() {
   })
   await page.addInitScript(countDraws)
   const start = Date.now()
-  await page.goto(server.resolvedUrls.local[0] + `?season=${season}&seed=42`)
+  // QUERY adds parameters, such as `&clutter=140` for the spike.
+  await page.goto(server.resolvedUrls.local[0] + `?season=${season}&seed=42` + (process.env.QUERY ?? ''))
   const enter = page.getByRole('button', { name: 'Enter garage' })
   await enter.waitFor(startup)
   await page.waitForFunction(() => !document.querySelector('main button').disabled, undefined, startup)
@@ -90,12 +91,15 @@ async function measure() {
           samples.push({ ms: now - prev, ...window.resetStats() })
           prev = now
         }
-        if (samples.some((frame) => !frame.triangles)) throw new Error('No geometry rendered during sample')
+        // An interval with no draw calls is a frame the game dropped. It counts against the frame rate only.
+        const drawn = samples.filter((frame) => frame.calls)
+        if (!drawn.length || drawn.some((frame) => !frame.triangles)) throw new Error('No geometry rendered during sample')
         const percentile = (key, p) =>
-          samples.map((s) => s[key]).sort((a, b) => a - b)[Math.ceil(samples.length * p) - 1]
+          drawn.map((s) => s[key]).sort((a, b) => a - b)[Math.ceil(drawn.length * p) - 1]
         return {
           frames,
-          fps: +((1000 * frames) / samples.reduce((sum, s) => sum + s.ms, 0)).toFixed(1),
+          dropped: frames - drawn.length,
+          fps: +((1000 * drawn.length) / samples.reduce((sum, s) => sum + s.ms, 0)).toFixed(1),
           medianMs: +percentile('cost', 0.5).toFixed(1),
           p95Ms: +percentile('cost', 0.95).toFixed(1),
           p99Ms: +percentile('cost', 0.99).toFixed(1),
