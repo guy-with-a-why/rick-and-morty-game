@@ -14,14 +14,18 @@ const views = {
   garage: look([0, 0, 9.5], [0, 2.4, 4]),
   wing: look([22.4, 0, 11], [22.4, 4.4, -1]),
   window: look([5.2, 0, -6.2], [3.4, 1.6, -7.38]),
+  wagon: look([2.6, 0, 16.2], [8.6, 0.6, 18.4]),
+  cruiser: look([5.4, 0, 9.8], [11, 0, 6.6]),
 }
+// `VIEWS=tree,wagon` takes only those views.
+const only = process.env.VIEWS?.split(',')
 const width = Number(process.env.WIDTH || 1280), height = Number(process.env.HEIGHT || 720)
 const server = await preview({ preview: { host: '127.0.0.1', port: 0 } })
 let browser
 try {
   browser = await launch()
   await mkdir('test-results', { recursive: true })
-  for (const [name, at] of Object.entries(views)) {
+  for (const [name, at] of Object.entries(views).filter(([name]) => !only || only.includes(name))) {
     const page = await browser.newPage({ viewport: { width, height } })
     const errors = []
     page.on('pageerror', error => errors.push(error.message))

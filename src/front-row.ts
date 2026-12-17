@@ -185,7 +185,7 @@ export function houseDetails(shop: Workshop, facing: 1 | -1) {
   return { windowAt, gable, chimney, longRoof }
 }
 
-export function frontRow(shop: Workshop, puff: Puff) {
+export function frontRow(shop: Workshop, puff: Puff, snowy = false) {
   const { box, cylinder, oval } = shop
   const { windowAt, gable, chimney, longRoof } = houseDetails(shop, -1)
   function blooms(x: number, y: number, z: number, w: number, accent: string) {
@@ -309,7 +309,7 @@ export function frontRow(shop: Workshop, puff: Puff) {
   // Set-back garage and a clear driveway for the family wagon.
   const x = 5.781,
     z = 24.247
-  wagon(shop, x, 20.649)
+  wagon(shop, x, 20.649, snowy)
   box(x, 1.474, z + 3, 4.589, 2.95, 6, '#ffe2ac')
   gable(x, 2.949, z, 4.589, 1.379, 6, '#ffcd85', lots[0].roof)
   for (let i = 0; i < 3; i++) box(x, 3.16 + 0.152 * i, z - 0.049, 0.871, 0.089, 0.129, shadow)

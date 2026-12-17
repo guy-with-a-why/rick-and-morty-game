@@ -133,10 +133,12 @@ function assembly(shop: Workshop, frame: T.Matrix4) {
   return { part, box, disc, wire }
 }
 
-function hull(shop: Workshop) {
+function hull(shop: Workshop, snowy: boolean) {
   const { part } = assembly(shop, body)
   const sweep = 2 * PI + jamb - hinge
   const band = (profile: number[][], color: string) => part(lathe(profile, hinge, sweep, 80), color)
+  const drift = [[2.1, 0.07], [1.887, 0.262], [1.794, 0.338], [1.482, 0.553], [1.414, 0.596], [1.3, 0.652]]
+  if (snowy) part(lathe(drift, hinge, sweep, 40), '#f4f8ff')
   // Rolled lip, alternating bands of brushed metal, and a recessed footwell.
   band([[1.09, 0], [2.133, -0.028], [2.151, 0], [2.137, 0.029]], iron)
   band([[2.137, 0.029], [1.887, 0.236]], '#909997')
@@ -439,8 +441,9 @@ function impact(shop: Workshop) {
   }
 }
 
-export function spaceCruiser(scene: T.Scene, shop: Workshop) {
-  hull(shop)
+// `snowy` lays snow on the skirt.
+export function spaceCruiser(scene: T.Scene, shop: Workshop, snowy = false) {
+  hull(shop, snowy)
   stickers(shop)
   fittings(shop)
   interior(shop)

@@ -3,7 +3,8 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import type { Workshop } from './workshop'
 
 // Packed for a road trip. Keep the whole car in the same static street batches.
-export function wagon({ part }: Workshop, x: number, z: number) {
+// `snowy` caps the bonnet and the luggage.
+export function wagon({ part }: Workshop, x: number, z: number, snowy = false) {
   const red = '#e84535',
     burgundy = '#922c42',
     cream = '#fff5cf',
@@ -108,4 +109,8 @@ export function wagon({ part }: Workshop, x: number, z: number) {
   panel(0, 2.106, 0.562, 1.288, 0.046, 1.416, 0.019, burgundy)
   for (const s of [-1, 1]) panel(0.401 * s, 2.11, 0.562, 0.081, 0.357, 1.42, 0.029, '#73444a')
   panel(0, 2.118, -0.172, 0.306, 0.068, 0.07, 0.03, rubber)
+  if (!snowy) return
+  const snow = '#f4f8ff'
+  panel(0, 1.07, -1.33, 1.78, 0.045, 1.3, 0.02, snow)
+  panel(0, 2.29, 0.562, 1.32, 0.05, 1.37, 0.024, snow)
 }

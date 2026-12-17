@@ -185,10 +185,10 @@ function home(shop: Workshop) {
   )
 }
 
-// `snowy` whitens the top of every hedge and tree crown in the foliage shader.
+// `snowy` whitens the top of every hedge and tree crown in the foliage shader, and caps the parked cars.
 export function street(scene: T.Scene, shop: Workshop, random: () => number, snowy = false) {
   home(shop)
-  spaceCruiser(scene, shop)
+  spaceCruiser(scene, shop, snowy)
   streetscape(shop)
   roadHorizons(scene)
   neighborhood(shop)
@@ -248,7 +248,7 @@ export function street(scene: T.Scene, shop: Workshop, random: () => number, sno
         puff(u + 0.69 * r, y + 0.13 * r, v + 0.55 * r, r * 0.59, r * 0.62, r * 0.71, green[Math.floor(i / 3)])
     }
   }
-  frontRow(shop, puff)
+  frontRow(shop, puff, snowy)
   gardens(shop, puff)
   // Vary the setbacks and leave open space in front of each picture window.
   for (const [x, z, height] of [
