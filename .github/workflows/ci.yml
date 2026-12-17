@@ -14,8 +14,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  check:
-    name: Type check, audit and unit tests
+  static:
+    name: ADRs, audit and type check
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -29,6 +29,17 @@ jobs:
       - run: npm ci
       - run: npm audit --audit-level=high
       - run: npx tsc --noEmit
+
+  unit:
+    name: Unit tests and coverage
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
       - run: npm run coverage
       - uses: actions/upload-artifact@v7
         if: always()
@@ -36,10 +47,10 @@ jobs:
           name: coverage
           path: coverage/
 
-  browser:
-    name: Build, smoke and performance budget
+  smoke:
+    name: Smoke test on SwiftShader
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -49,6 +60,24 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npm run test:smoke
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: smoke
+          path: test-results/
+
+  budget:
+    name: Draw, triangle and byte budget
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run build
       - name: Sample spawn views on SwiftShader
         run: node tests/performance.mjs
         env:
@@ -61,15 +90,21 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: browser-results
+          name: budget
           path: test-results/
 
-  gpu:
-    name: Gameplay suites and frame times on a GPU
+  # Each suite and season is its own job, so "Re-run failed jobs" repeats only what failed.
+  # The one GPU runner takes them in order, quickest first.
+  gpu-suite:
+    name: GPU ${{ matrix.suite }}
     # A fork's pull request must never reach the self-hosted runner.
     if: github.event_name != 'pull_request'
     runs-on: [self-hosted, linux, gpu]
-    timeout-minutes: 45
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [loading, audio, mobile, browser, underground, residence]
     env:
       CHROME_CHANNEL: bundled
       GPU: nvidia
@@ -81,21 +116,41 @@ jobs:
       - run: npm ci
       - run: npx playwright-core install chromium-headless-shell
       - run: npm run build
-      - run: node tests/browser.mjs
-      - run: node tests/residence.mjs
-      - run: node tests/underground.mjs
-      - run: node tests/mobile.mjs
-      - run: node tests/loading.mjs
-      - run: node tests/audio.mjs
+      - run: node tests/${{ matrix.suite }}.mjs
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: gpu-${{ matrix.suite }}
+          path: test-results/
+          if-no-files-found: ignore
+
+  gpu-frames:
+    name: GPU frame times, season ${{ matrix.season }}
+    if: github.event_name != 'pull_request'
+    runs-on: [self-hosted, linux, gpu]
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        season: ['off', christmas]
+    env:
+      CHROME_CHANNEL: bundled
+      GPU: nvidia
+      SEASON: ${{ matrix.season }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci
+      - run: npx playwright-core install chromium-headless-shell
+      - run: npm run build
       - run: node tests/performance.mjs
-      - run: node tests/performance.mjs
-        env:
-          SEASON: christmas
       - run: node tests/budget.mjs
         env:
           ENFORCE_FPS: 1
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: gpu-results
+          name: gpu-frames-${{ matrix.season }}
           path: test-results/
