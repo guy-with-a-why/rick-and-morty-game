@@ -1,0 +1,45 @@
+[package]
+name = "garage-platform-web"
+description = "The browser entry point: canvas, backend and telemetry."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[features]
+default = ["webgl2"]
+webgl2 = ["bevy/webgl2"]
+webgpu = ["bevy/webgpu"]
+
+[dependencies]
+bevy.workspace = true
+garage-core.workspace = true
+garage-physics.workspace = true
+garage-render.workspace = true
+garage-world.workspace = true
+garage-actors.workspace = true
+garage-audio.workspace = true
+garage-ui.workspace = true
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+bevy = { workspace = true, features = [
+    "default_app",
+    "bevy_winit",
+    "bevy_render",
+    "bevy_core_pipeline",
+    "bevy_pbr",
+    "bevy_post_process",
+    "tonemapping_luts",
+    "zstd_rust",
+    "multi_threaded",
+] }
+wasm-bindgen = "=0.2.130"
+web-sys = { version = "0.3", features = ["Window"] }
+js-sys = "0.3"

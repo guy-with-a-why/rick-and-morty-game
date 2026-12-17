@@ -49,5 +49,8 @@
         "triangles": 404737
       }
     }
+  },
+  "engine": {
+    "coverageLines": 90
   }
 }

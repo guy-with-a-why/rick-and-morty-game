@@ -45,6 +45,8 @@ Run `npm test` for the unit tests. Run `npm run build && node tests/mobile.mjs` 
 
 CI runs the type check, audit, CodeQL, unit tests with coverage, the smoke test and the spawn budget on GitHub-hosted runners in under five minutes. The gameplay suites run three at a time on the GPU runners for pull requests, and by hand before each release ([ADR 10](docs/adr/0010-gameplay-suites-on-pull-requests.md)). Frame times run alone on a GPU before each release and go in the release notes, but don't block it until the port ([ADR 11](docs/adr/0011-pause-performance-gates-until-the-port.md)). [`docs/baseline.md`](docs/baseline.md) has the numbers to beat.
 
+The Rust port lives in the Cargo workspace in `engine/`. Its own workflow runs rustfmt, Clippy for native and `wasm32` and the tests with a line coverage floor for each crate. Run `node tests/engine-coverage.mjs` for the tests and coverage. It needs `cargo-llvm-cov`.
+
 [ADR 5](docs/adr/0005-host-on-cloudflare-workers.md) puts hosting on Cloudflare Workers static assets. Nothing deploys until the Rust port ([ADR 7](docs/adr/0007-pause-deploys-until-the-port.md)). Set `CROSS_ORIGIN_ISOLATED=1` at build time to serve COOP and COEP headers.
 
 The browser suites use Google Chrome by default. Set `CHROME_CHANNEL=bundled` to use Playwright's headless shell after `npx playwright-core install chromium-headless-shell`. Without a GPU they render on SwiftShader, which is too slow for the gameplay suites. Set `GPU=nvidia` or `GPU=integrated` to render headless on a Linux GPU. `npm run test:perf` samples the full route, and `ENFORCE_FPS=1` fails any scene that misses 60 FPS.

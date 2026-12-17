@@ -1,0 +1,18 @@
+[package]
+name = "garage-world"
+description = "Rooms loaded from data."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+bevy.workspace = true
+garage-core.workspace = true
+garage-physics.workspace = true
+garage-render.workspace = true
+garage-audio.workspace = true

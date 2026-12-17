@@ -1,0 +1,15 @@
+[package]
+name = "garage-audio"
+description = "Sound cues and the soundscape."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+bevy.workspace = true
+garage-core.workspace = true
