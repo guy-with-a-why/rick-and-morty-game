@@ -9,8 +9,11 @@ import { power } from './power.mjs'
 const outDir = process.argv[2] || 'dist'
 const width = Number(process.env.WIDTH || 1920),
   height = Number(process.env.HEIGHT || 1080)
-const frames = Number(process.env.FRAMES || 90)
-const warm = Number(process.env.WARM || 15)
+// A frame's cost runs from the start of its animation frame callbacks until the GPU finishes them.
+// Unlike the interval between frames, it doesn't round up to the next vsync.
+// Each view warms up for `WARM_MS` before sampling, so shaders and uploads settle first.
+const frames = Number(process.env.FRAMES || 240)
+const warm = Number(process.env.WARM_MS ?? 1000)
 // ROUTE=spawn samples only the three views from the spawn point.
 const route = process.env.ROUTE || 'full'
 const season = process.env.SEASON || 'off'
@@ -31,10 +34,13 @@ async function measure() {
   await page.addInitScript(() => {
     const proto = WebGL2RenderingContext.prototype
     let calls = 0,
-      triangles = 0
+      triangles = 0,
+      cost = 0,
+      context
     for (const key of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced']) {
       const draw = proto[key]
       proto[key] = function (...args) {
+        context = this
         calls++
         if (args[0] === 4)
           triangles +=
@@ -42,9 +48,17 @@ async function measure() {
         return draw.apply(this, args)
       }
     }
+    const frame = window.requestAnimationFrame.bind(window)
+    window.requestAnimationFrame = (callback) =>
+      frame((now) => {
+        const start = performance.now()
+        callback(now)
+        context?.finish()
+        cost += performance.now() - start
+      })
     window.resetStats = () => {
-      const result = { calls, triangles }
-      calls = triangles = 0
+      const result = { calls, triangles, cost }
+      calls = triangles = cost = 0
       return result
     }
   })
@@ -96,7 +110,7 @@ async function measure() {
           )
         }
         turn(yaw, pitch)
-        for (let i = 0; i < warm; i++) await next()
+        for (const start = performance.now(); performance.now() - start < warm; ) await next()
         let prev = await next()
         window.resetStats()
         const samples = []
@@ -112,9 +126,9 @@ async function measure() {
         return {
           frames,
           fps: +((1000 * frames) / samples.reduce((sum, s) => sum + s.ms, 0)).toFixed(1),
-          medianMs: +percentile('ms', 0.5).toFixed(1),
-          p95Ms: +percentile('ms', 0.95).toFixed(1),
-          p99Ms: +percentile('ms', 0.99).toFixed(1),
+          medianMs: +percentile('cost', 0.5).toFixed(1),
+          p95Ms: +percentile('cost', 0.95).toFixed(1),
+          p99Ms: +percentile('cost', 0.99).toFixed(1),
           triangles: Math.round(percentile('triangles', 0.5)),
           draws: percentile('calls', 0.5),
         }

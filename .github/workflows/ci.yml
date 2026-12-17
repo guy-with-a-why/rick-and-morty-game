@@ -19,6 +19,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - run: node tests/adr.mjs
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
@@ -53,7 +56,7 @@ jobs:
           WIDTH: 640
           HEIGHT: 360
           FRAMES: 3
-          WARM: 2
+          WARM_MS: 0
       - run: node tests/budget.mjs
       - uses: actions/upload-artifact@v7
         if: always()

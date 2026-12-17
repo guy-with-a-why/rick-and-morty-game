@@ -3,6 +3,8 @@ import { readFileSync, readdirSync, statSync } from 'node:fs'
 // Draw calls, triangles and bytes don't depend on GPU speed, so they gate every run.
 // Frame time gates only on a real GPU with ENFORCE_FPS=1, because SwiftShader is not a GPU.
 // `frameExceptions` lists known misses, each with its issue. The list may only shrink.
+// A scene holds 60 FPS when its p95 frame cost and its average frame rate both meet their targets.
+// A listed scene must come off the list once both reach their clear lines, past the targets, so a borderline scene can't flap.
 // Every season sampled into `test-results/performance-<season>.json` must meet the same budget.
 const budget = JSON.parse(readFileSync('tests/budget.json', 'utf8')).performance
 const failures = []
@@ -33,15 +35,17 @@ function check(result) {
       over(`${result.season} ${name} draws`, scene.draws, limit.draws)
       over(`${result.season} ${name} triangles`, scene.triangles, limit.triangles)
     }
-    const fps = scene.p95Ms <= budget.frameTargetP95Ms
+    const fps = scene.p95Ms <= budget.frameTargetP95Ms && scene.fps >= budget.frameRateMin
+    const clear = scene.p95Ms <= budget.frameClearP95Ms && scene.fps >= budget.frameRateClear
     const known = budget.frameExceptions[name]
     if (!software && process.env.ENFORCE_FPS && throttled(result.machine.power)) {
       failures.push(`${result.season}: frame times were measured on battery or in power-saver mode`)
       break
     }
     if (!software && process.env.ENFORCE_FPS) {
-      if (!fps && !known) failures.push(`${result.season} ${name}: p95 ${scene.p95Ms} ms misses 60 FPS`)
-      if (fps && known) failures.push(`${result.season} ${name}: holds 60 FPS, so remove it from frameExceptions`)
+      if (!fps && !known) failures.push(`${result.season} ${name}: p95 ${scene.p95Ms} ms at ${scene.fps} FPS misses 60 FPS`)
+      if (known && clear)
+        failures.push(`${result.season} ${name}: holds 60 FPS, so remove it from frameExceptions`)
     }
     rows.push({ scene: name, ...scene, '60fps': software ? 'n/a' : fps ? 'yes' : 'no' })
   }

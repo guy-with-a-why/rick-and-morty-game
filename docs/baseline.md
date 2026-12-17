@@ -4,7 +4,7 @@ The rewrite must beat these numbers. They come from `tests/performance.mjs` on c
 
 Machine: Intel Core i7-11370H, headless Chrome 160 through ANGLE on OpenGL ES. Headless Chrome caps `requestAnimationFrame` at 60 Hz, so 16.7 ms is the floor.
 
-The target is 60 FPS: p95 at or under 17.5 ms in every scene ([ADR 1](adr/0001-ci-quality-gates.md)).
+These frame times are intervals between frames, measured under [ADR 1](adr/0001-ci-quality-gates.md). [ADR 3](adr/0003-frame-cost.md) now gates on p95 frame cost at or under 16.7 ms and an average of at least 57 FPS.
 
 ## Load
 

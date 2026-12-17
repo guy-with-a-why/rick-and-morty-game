@@ -43,7 +43,7 @@ Run `npm test` for the unit tests. Run `npm run build && node tests/mobile.mjs` 
 
 ### Quality gates
 
-CI runs the type check, audit, CodeQL, `npm run coverage`, `npm run test:smoke` and the performance budget on every push. A self-hosted GPU runner then runs the gameplay suites and gates 60 FPS. [ADR 1](docs/adr/0001-ci-quality-gates.md) and [ADR 2](docs/adr/0002-gpu-runner.md) set out what each gate covers. [`docs/baseline.md`](docs/baseline.md) has the numbers to beat.
+CI runs the type check, audit, CodeQL, `npm run coverage`, `npm run test:smoke` and the performance budget on every push. A self-hosted GPU runner then runs the gameplay suites and gates 60 FPS. [ADR 1](docs/adr/0001-ci-quality-gates.md), [ADR 2](docs/adr/0002-gpu-runner.md) and [ADR 3](docs/adr/0003-frame-cost.md) set out what each gate covers. [`docs/baseline.md`](docs/baseline.md) has the numbers to beat.
 
 The browser suites use Google Chrome by default. Set `CHROME_CHANNEL=bundled` to use Playwright's headless shell after `npx playwright-core install chromium-headless-shell`. Without a GPU they render on SwiftShader, which is too slow for the gameplay suites. Set `GPU=nvidia` or `GPU=integrated` to render headless on a Linux GPU. `npm run test:perf` samples the full route, and `ENFORCE_FPS=1` fails any scene that misses 60 FPS.
 
