@@ -60,3 +60,36 @@ jobs:
         with:
           name: browser-results
           path: test-results/
+
+  gpu:
+    name: Gameplay suites and frame times on a GPU
+    # A fork's pull request must never reach the self-hosted runner.
+    if: github.event_name != 'pull_request'
+    runs-on: [self-hosted, linux, gpu]
+    timeout-minutes: 45
+    env:
+      CHROME_CHANNEL: bundled
+      GPU: nvidia
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci
+      - run: npx playwright-core install chromium-headless-shell
+      - run: npm run build
+      - run: node tests/browser.mjs
+      - run: node tests/residence.mjs
+      - run: node tests/underground.mjs
+      - run: node tests/mobile.mjs
+      - run: node tests/loading.mjs
+      - run: node tests/audio.mjs
+      - run: node tests/performance.mjs
+      - run: node tests/budget.mjs
+        env:
+          ENFORCE_FPS: 1
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: gpu-results
+          path: test-results/
