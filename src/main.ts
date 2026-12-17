@@ -16,6 +16,8 @@ import { Motion, dt, eyeOffset } from './motion'
 import type { Mixer } from './audio'
 import { touchControls } from './touch'
 import { Soundscape } from './soundscape'
+import { seasonFor } from './season'
+import { Present, christmasSolids } from './present'
 
 const canvas = document.querySelector('canvas')!
 const menu = document.querySelector('main')!
@@ -26,10 +28,18 @@ const debug = document.querySelector('pre')!
 
 export async function main(audio: Mixer) {
   await RAPIER.init()
-  const worlds = { garage: new Motion(), lab: new Motion({ x: 1.08, y: 0, z: -3.5 }, 'lab') }
+  const params = new URLSearchParams(location.search)
+  const season = seasonFor(new Date(), params.get('season'))
+  // Test hook: `?at=x,y,z,yaw,pitch` starts the player there.
+  const at = params.get('at')?.split(',').map(Number)
+  const start = at?.length === 5 && at.every(Number.isFinite) ? at : undefined
+  const worlds = {
+    garage: new Motion(start && { x: start[0], y: start[1], z: start[2] }, 'garage',
+      season === 'christmas' ? christmasSolids : []),
+    lab: new Motion({ x: 1.08, y: 0, z: -3.5 }, 'lab'),
+  }
   let room: Room = 'garage'
   let sim = worlds[room]
-  const params = new URLSearchParams(location.search)
   const seed = Number(params.get('seed') ?? crypto.getRandomValues(new Uint32Array(1))[0]) >>> 0
   const delay = Math.max(0.38, Number(params.get('delay') ?? 0) / 1000 || 0)
   const portals = new Portals(seed, delay)
@@ -48,7 +58,8 @@ export async function main(audio: Mixer) {
   renderer.shadowMap.needsUpdate = true
   const scenes = { garage: new T.Scene(), lab: new T.Scene() }
   const walk = new KitchenWalk()
-  const breeze = await garage(scenes.garage, walk)
+  const gift = season === 'christmas' ? new Present() : undefined
+  const breeze = await garage(scenes.garage, walk, gift)
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
   const house = houseActions(scenes.garage, worlds.garage)
   const lab = new LabActions(worlds.lab)
@@ -58,7 +69,7 @@ export async function main(audio: Mixer) {
     const animateLab = underground(scenes.lab)
     return { animateLab, art: await models }
   })
-  const soundscape = new Soundscape(audio, house, lab, walk, art)
+  const soundscape = new Soundscape(audio, house, lab, walk, art, gift)
   const transit = new PortalTransit()
   const portalView = new PortalView(renderer, scenes)
   const camera = new T.PerspectiveCamera(67, 1, 0.04, 130)
@@ -90,8 +101,8 @@ export async function main(audio: Mixer) {
     sim.step({ forward: 0, right: 0, yaw: 0, sprint: false, jump: false })
 
   const keys = new Set<string>()
-  let yaw = 0.88,
-    pitch = -0.185,
+  let yaw = start?.[3] ?? 0.88,
+    pitch = start?.[4] ?? -0.185,
     playing = false,
     jump = false
   let previousTime = performance.now(),
@@ -201,12 +212,13 @@ export async function main(audio: Mixer) {
     audio.cue('click', 0.22)
     tell(art.cycle(), 0.9)
   }
+  const view = () => camera.getWorldDirection(new T.Vector3())
   function use() {
     art.interrupt()
     if (room === 'lab') {
       if (!lab.use(curr, yaw)) return reject('Face a nearby lab control')
       until = 0
-    } else if (!house.use(camera) && !art.inspect(time, camera.position))
+    } else if (!gift?.use(camera.position, view()) && !house.use(camera) && !art.inspect(time, camera.position))
       reject(camera.position.x > 3.4 && camera.position.z < 0
         ? 'Look at a nearby object to interact' : 'Move closer to the workbench')
   }
@@ -308,6 +320,7 @@ export async function main(audio: Mixer) {
         worlds.garage.placeBeth(walk.pose)
         const denPortal = portals.active?.inRoom('garage').find(path => insideDen(path.from.origin))
         house.step(dt, room === 'garage' ? curr : undefined, denPortal?.from.origin)
+        gift?.step(dt)
         worlds.garage.placeJerry(house.jerry)
         const jumped = jump && sim.grounded
         sim.step(
@@ -408,7 +421,7 @@ export async function main(audio: Mixer) {
     aim.hidden = !targeting || inspecting
     aim.classList.toggle('valid', !!candidate)
     let hint = playing && time >= until
-      ? (room === 'garage' ? house.hint(camera) : lab.hint(curr, yaw))
+      ? (room === 'garage' ? gift?.hint(camera.position, view()) || house.hint(camera) : lab.hint(curr, yaw))
       : ''
     if (touch.active && hint) hint = hint.replace(/^E\s+(?:·\s+)?/, 'Use · ')
     if (hint && notice.textContent !== hint) notice.textContent = hint

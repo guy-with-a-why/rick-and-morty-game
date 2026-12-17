@@ -1,4 +1,4 @@
-// Run with Node and FFmpeg (libopus). All sources are synthesized at 48 kHz.
+// Run with Node and FFmpeg (libopus) or GStreamer (opusenc). All sources are synthesized at 48 kHz.
 // A single sprite keeps the complete palette to one fetch and one decode.
 import { spawnSync } from 'node:child_process'
 import { writeFileSync } from 'node:fs'
@@ -333,11 +333,47 @@ render('claps', 2.81, () => {
   swish(0, 2.51, 0.18, 228)
 })
 
-const result = spawnSync('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'f32le', '-ar', String(sr),
-  '-ac', '1', '-i', '-', '-c:a', 'libopus', '-b:a', '112k', '-bitexact', 'src/sounds.ogg'],
-  { input: Buffer.concat(parts), stdio: ['pipe', 'inherit', 'inherit'] })
-if (result.error) throw result.error
-if (result.status !== 0) process.exit(1)
+// Festive cues draw from their own seed, so the cues above and the title keep their samples.
+const shared = seed
+seed = 1225
+// Sleigh bells: bursts of small inharmonic jingles, shaken in a trotting rhythm.
+function jingle(at, gain) {
+  const base = range(2400, 3300)
+  for (const [ratio, amount] of [[1, 1], [1.52, 0.7], [2.41, 0.45], [3.37, 0.3]])
+    tone(at, 0.32, gain * amount, base * ratio * range(0.995, 1.005), 0.0008, range(0.05, 0.11), 0.4, 1.41)
+  air(at, 0.05, gain * 0.5, range(5200, 8200), 1.3, 0.0006, 0.012)
+}
+render('bells', 2.2, () => {
+  for (let beat = 0; beat < 8; beat++) {
+    const at = beat * 0.24 + (beat % 2) * 0.03
+    const swell = sin(PI * (beat + 0.5) / 8) ** 0.6
+    for (let i = 0; i < 9; i++) jingle(at + range(0, 0.05), 0.11 * swell * range(0.5, 1))
+  }
+})
+// Cold wind: thinner and higher than the breeze, with slow howls.
+render('winter', 12, len => {
+  const howl = t => 0.55 + 0.25 * sin(tau * t / 6) + 0.12 * sin(tau * t / 4)
+  air(0, len, 0.12, 210, 0.9, 0.01, Infinity, howl)
+  air(0, len, 0.06, t => 620 + 180 * sin(tau * t / 6), 4.5, 0.01, Infinity, howl)
+  air(0, len, 0.045, 2600, 0.8, 0.01, Infinity, t => howl(t + 1.7))
+  for (let i = 0; i < 120; i++) air(random() * len, range(0.05, 0.2), 0.008, range(3000, 8000), 2, 0.01, 0.04)
+}, 1.5)
+seed = shared
+
+// FFmpeg writes reproducible bytes. GStreamer stands in where FFmpeg is missing.
+function encode(input, channels, bitrate, gain, out) {
+  const ffmpeg = spawnSync('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'f32le', '-ar', String(sr),
+    '-ac', String(channels), '-i', '-', '-af', `volume=${gain}`, '-c:a', 'libopus', '-b:a', `${bitrate}k`,
+    '-bitexact', out], { input, stdio: ['pipe', 'inherit', 'inherit'] })
+  if (!ffmpeg.error) return ffmpeg.status === 0
+  const gst = spawnSync('gst-launch-1.0', ['-q', 'fdsrc', 'fd=0', '!', 'rawaudioparse', 'format=pcm',
+    'pcm-format=f32le', `sample-rate=${sr}`, `num-channels=${channels}`, '!', 'audioconvert', '!',
+    'volume', `volume=${gain}`, '!', 'audioconvert', '!', 'opusenc', `bitrate=${bitrate * 1000}`,
+    '!', 'oggmux', '!', 'filesink', `location=${out}`], { input, stdio: ['pipe', 'inherit', 'inherit'] })
+  if (gst.error) throw new Error('Install FFmpeg with libopus or GStreamer with opusenc')
+  return gst.status === 0
+}
+if (!encode(Buffer.concat(parts), 1, 112, 1, 'src/sounds.ogg')) process.exit(1)
 writeFileSync('src/sounds.json', '{\n' + Object.entries(cues).map(([name, cue]) =>
   '  "' + name + '": ' + JSON.stringify(cue)).join(',\n') + '\n}\n')
 console.log(Object.keys(cues).length, 'cues,', cursor / sr, 'seconds')
@@ -399,8 +435,4 @@ for (const [seconds, gain] of [[0.073, 0.13], [0.126, 0.071], [0.6, 0.21], [1.2,
     stereo[2 * j + 1] += gain * dry[2 * i]
   }
 }
-const music = spawnSync('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'f32le', '-ar', String(sr),
-  '-ac', '2', '-i', '-', '-af', 'volume=0.56', '-c:a', 'libopus', '-b:a', '128k', '-bitexact', 'src/title.ogg'],
-  { input: Buffer.from(stereo.buffer), stdio: ['pipe', 'inherit', 'inherit'] })
-if (music.error) throw music.error
-if (music.status !== 0) process.exit(1)
+if (!encode(Buffer.from(stereo.buffer), 2, 128, 0.56, 'src/title.ogg')) process.exit(1)

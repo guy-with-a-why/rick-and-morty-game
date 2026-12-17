@@ -10,6 +10,8 @@ import { balcony, deckStart, level } from './upstairs-plan'
 import { streetLimits } from './block'
 import { insideDen, television } from './jerry-routine'
 import { display } from './media'
+import { FestiveSound } from './festive-sound'
+import type { Present } from './present'
 import {
   analyzer, centrifuge, consolePosition, controlChair, pitcherBed, reader, sampler, specimen, switchboard, tank,
 } from './underground-plan'
@@ -50,6 +52,7 @@ export function surface(room: Room, p: Point) {
 }
 
 export class Soundscape {
+  private festive?: FestiveSound
   private stride = 0.72
   private foot = 1
   private variant = 0
@@ -59,7 +62,9 @@ export class Soundscape {
   private lastRoom: Room = 'garage'
 
   constructor(private mix: Mixer, private house: House, private lab: LabActions,
-    private walk: KitchenWalk, private art: Art) {}
+    private walk: KitchenWalk, private art: Art, gift?: Present) {
+    if (gift) this.festive = new FestiveSound(mix, gift)
+  }
 
   private changed(key: string, value: number | boolean) {
     const old = this.previous.get(key)
@@ -107,6 +112,7 @@ export class Soundscape {
     mix.loop('windL', 'breeze', 0.077 * openAir, 1, undefined, -0.75)
     mix.loop('windR', 'breeze', 0.073 * openAir, 0.874, undefined, 0.75)
     if (!outside) mix.loop('room', 'interior', place === 'garage' ? 0.066 : 0.039)
+    this.festive?.update(openAir, time)
     if (time > this.nextBird) {
       this.nextBird = time + 5 + Math.random() * 11
       const birds = ['bird0', 'bird1', 'bird2'] as const

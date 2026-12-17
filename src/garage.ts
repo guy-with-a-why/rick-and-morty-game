@@ -16,6 +16,8 @@ import { daylightSky } from './sky'
 import { solids } from './layout'
 import { texture, workshop, type Workshop } from './workshop'
 import { lab, utility } from './lab'
+import { christmas } from './christmas'
+import type { Present } from './present'
 
 function concrete(random: () => number) {
   return texture(1280, 1920, (c) => {
@@ -126,7 +128,8 @@ function facade(shop: Workshop) {
   )
 }
 
-export async function garage(scene: T.Scene, walk?: KitchenWalk) {
+// A present means the Christmas season is on.
+export async function garage(scene: T.Scene, walk?: KitchenWalk, gift?: Present) {
   await loadGallery()
   let seed = 134
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
@@ -220,8 +223,9 @@ export async function garage(scene: T.Scene, walk?: KitchenWalk) {
   downstairs(shop)
   await nextFrame()
   facade(shop)
-  const breeze = street(scene, shop, random)
+  const breeze = street(scene, shop, random, !!gift)
   backyard(shop, random)
+  const festive = gift && christmas(scene, shop, gift)
   await nextFrame()
   shop.finish()
   await nextFrame()
@@ -303,5 +307,6 @@ export async function garage(scene: T.Scene, walk?: KitchenWalk) {
     curtains(ambient)
     beth(walk?.pose ?? kitchenPose(ambient))
     summer(time, viewer, reduced)
+    festive?.(time, reduced)
   }
 }

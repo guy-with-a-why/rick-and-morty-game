@@ -185,7 +185,8 @@ function home(shop: Workshop) {
   )
 }
 
-export function street(scene: T.Scene, shop: Workshop, random: () => number) {
+// `snowy` whitens the top of every hedge and tree crown in the foliage shader.
+export function street(scene: T.Scene, shop: Workshop, random: () => number, snowy = false) {
   home(shop)
   spaceCruiser(scene, shop)
   streetscape(shop)
@@ -330,22 +331,25 @@ export function street(scene: T.Scene, shop: Workshop, random: () => number) {
   const wind = { value: 0 }
   material.onBeforeCompile = (shader) => {
     shader.uniforms.wind = wind
+    shader.uniforms.snow = { value: Number(snowy) }
     shader.vertexShader =
-      'uniform float wind;\n' +
+      'uniform float wind;\nvarying float crown;\n' +
       shader.vertexShader.replace(
         '#include <begin_vertex>',
         `
       #include <begin_vertex>
+      crown = position.y;
       vec3 anchor=instanceMatrix[3].xyz;
       vMapUv.x += fract(anchor.x*.78 + anchor.z*.51);
       transformed.x += .027 * (position.y+1.) * sin(wind*1.36 + anchor.x*.83 + anchor.z*.47);
     `,
       )
-    shader.fragmentShader = shader.fragmentShader.replace(
+    shader.fragmentShader = 'uniform float snow;\nvarying float crown;\n' + shader.fragmentShader.replace(
       '#include <opaque_fragment>',
       `
       float tint=smoothstep(.57,.72,vMapUv.y);
       outgoingLight *= mix(vec3(.81,.88,.99),vec3(1.37,1.19,.86),tint);
+      outgoingLight = mix(outgoingLight, vec3(.95,.97,1.), snow * smoothstep(.3,.62,crown));
       #include <opaque_fragment>
     `,
     )

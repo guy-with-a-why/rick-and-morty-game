@@ -28,9 +28,10 @@ export class Motion {
   constructor(
     start = spawn,
     readonly room: Room = 'garage',
+    extra: Solid[] = [],
   ) {
     this.world.timestep = dt
-    for (const solid of layouts[room]) {
+    for (const solid of [...layouts[room], ...extra]) {
       const [x, y, z, w, h, d, finish] = solid
       // Keep individual risers for aiming. A continuous incline under the
       // tread noses prevents the first-person camera bouncing on each step.
