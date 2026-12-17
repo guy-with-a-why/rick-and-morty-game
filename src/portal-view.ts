@@ -274,21 +274,26 @@ export class PortalView {
     })
     // Capture both perspectives before attaching either surface to the
     // scene. Neither target can sample itself or the opposite portal.
+    // The scene's matrices are updated once for all of this frame's renders.
     if (pair?.local) camera.updateMatrixWorld()
-    views.forEach((view, i) => {
-      const surface = this.active[i]
-      surface.position(view.from, time, 1, camera.position, i === 1)
-      const live = pair?.local && view.from.depth(camera.position) > 0 && this.preview(camera, view, i, true)
-      surface.uniforms.live.value = live ? 1 : 0
-    })
-    views.forEach((_, i) => scene.add(this.active[i].mesh))
-    effects.forEach((fx, i) => {
-      this.effects[i].position(fx.gate, time, fx.size, camera.position, fx.secondary)
-      scene.add(this.effects[i].mesh)
-    })
+    scene.updateMatrixWorld()
+    scene.matrixWorldAutoUpdate = false
     try {
+      views.forEach((view, i) => {
+        const surface = this.active[i]
+        surface.position(view.from, time, 1, camera.position, i === 1)
+        const live = pair?.local && view.from.depth(camera.position) > 0 && this.preview(camera, view, i, true)
+        surface.uniforms.live.value = live ? 1 : 0
+      })
+      views.forEach((_, i) => scene.add(this.active[i].mesh))
+      effects.forEach((fx, i) => {
+        this.effects[i].position(fx.gate, time, fx.size, camera.position, fx.secondary)
+        scene.add(this.effects[i].mesh)
+      })
+      for (const surface of [...this.active, ...this.effects]) if (surface.mesh.parent) surface.mesh.updateMatrixWorld()
       this.ink.render(this.renderer, scene, camera)
     } finally {
+      scene.matrixWorldAutoUpdate = true
       for (const surface of [...this.active, ...this.effects]) surface.mesh.removeFromParent()
     }
   }

@@ -4,6 +4,8 @@ import { furnitureInk } from './ink'
 import { workshopOcclusion } from './occlusion'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { cell } from './cells'
+import { batchDecals } from './decal-batch'
 
 export function texture(w: number, h: number, draw: (c: CanvasRenderingContext2D) => void) {
   const canvas = document.createElement('canvas')
@@ -16,8 +18,6 @@ export function texture(w: number, h: number, draw: (c: CanvasRenderingContext2D
   return map
 }
 
-// Batch nearby solids together so each camera can cull whole sections of
-// the house. Keep long walls and roofs out of the furniture bounds.
 export function workshop(scene: T.Scene, upstairs = false) {
   const ambient = workshopOcclusion(scene, upstairs)
   const cells = new Map<string, T.BufferGeometry[]>()
@@ -36,6 +36,7 @@ export function workshop(scene: T.Scene, upstairs = false) {
   // Batch each interactive panel separately. Its vertices
   // are authored in room space, then recentered on the physics box.
   let panel: T.BufferGeometry[] | undefined
+  let panelPaint: T.MeshStandardMaterial | undefined
   function moving([x, , z, , , , name]: Solid, build: () => void) {
     const start = edges.length
     panel = []
@@ -43,7 +44,8 @@ export function workshop(scene: T.Scene, upstairs = false) {
     const geometry = mergeGeometries(panel)
     panel = undefined
     geometry.translate(-x, 0, -z)
-    const mesh = new T.Mesh(geometry, ambient.shade(new T.MeshStandardMaterial({ vertexColors: true })))
+    panelPaint ??= ambient.shade(new T.MeshStandardMaterial({ vertexColors: true }))
+    const mesh = new T.Mesh(geometry, panelPaint)
     // Panel strokes must follow the same hinge or slide as their painted faces.
     if (edges.length > start) {
       const trim = strokes(edges.splice(start))
@@ -84,11 +86,7 @@ export function workshop(scene: T.Scene, upstairs = false) {
     }
     bounds.getCenter(center)
     bounds.getSize(span)
-    const size = center.x < -4 || center.x > 27 || center.z < -16 || center.z > 5 ? 12 : 4
-    const key =
-      Math.max(span.x, span.z) > size
-        ? 'shell'
-        : [size, Math.floor(center.x / size), Math.floor(center.z / size)].join('/')
+    const key = cell(center, span)
     let pieces = cells.get(key)
     if (!pieces) cells.set(key, (pieces = []))
     pieces.push(g)
@@ -191,6 +189,7 @@ export function workshop(scene: T.Scene, upstairs = false) {
     scene.add(mesh)
     return mesh
   }
+  const decals: T.Mesh[] = []
   function decal(
     x: number,
     y: number,
@@ -204,6 +203,7 @@ export function workshop(scene: T.Scene, upstairs = false) {
     const plane = textured(new T.PlaneGeometry(w, h), map, !(ground && y < 0.01))
     plane.position.set(x, y, z)
     plane.rotation.set(ground ? -Math.PI / 2 : 0, angle, 0)
+    decals.push(plane)
     return plane
   }
   function light(x: number, y: number, z: number, w: number, h: number, d: number, color: string) {
@@ -221,6 +221,7 @@ export function workshop(scene: T.Scene, upstairs = false) {
     }
     cells.clear()
     scene.add(strokes(edges))
+    batchDecals(scene, decals.splice(0), ambient.shade)
   }
   return { moving, part, box, oval, cylinder, wire, decal, textured, light, finish }
 }

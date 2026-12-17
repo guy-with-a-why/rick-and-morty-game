@@ -45,6 +45,21 @@ export function sweep(rows: Section[], sides = 24) {
   })
 }
 
+// Figures share one material per colour. Nothing may change a part's material after `finish`.
+const paints = new Map<string, T.Material>()
+function paintFor(color: string) {
+  let paint = paints.get(color)
+  if (!paint) {
+    paint = color === black || color === '#fffefa' ? new T.MeshBasicMaterial({ color }) : new T.MeshToonMaterial({
+      color: new T.Color(color).multiplyScalar(0.52),
+      emissive: new T.Color(color).multiplyScalar(0.43),
+      gradientMap: ramp,
+    })
+    paints.set(color, paint)
+  }
+  return paint
+}
+
 // Batch by rigid part and paint, leaving only the moving joints separate.
 export class Part extends T.Group {
   private pieces = new Map<string, T.BufferGeometry[]>()
@@ -68,12 +83,7 @@ export class Part extends T.Group {
   finish() {
     for (const [color, pieces] of this.pieces) {
       const detail = color === black
-      const paint = detail ? new T.MeshBasicMaterial({ color }) : new T.MeshToonMaterial({
-        color: new T.Color(color).multiplyScalar(0.52),
-        emissive: new T.Color(color).multiplyScalar(0.43),
-        gradientMap: ramp,
-      })
-      const mesh = new T.Mesh(mergeGeometries(pieces), paint)
+      const mesh = new T.Mesh(mergeGeometries(pieces), paintFor(color))
       mesh.receiveShadow = true
       if (!detail) mesh.add(new T.Mesh(mesh.geometry, ink))
       this.add(mesh)
@@ -89,7 +99,7 @@ export function addEyes(head: Part, name: string, skin: string, lashes = false) 
     eye.position.set(5.78 * s, 5, 10.48)
     eye.scale.set(4.56, 4.65, 3.26)
     head.add(eye)
-    const sclera = new T.Mesh(new T.SphereGeometry(1, 40, 28), new T.MeshBasicMaterial({ color: '#fffefa' }))
+    const sclera = new T.Mesh(new T.SphereGeometry(1, 40, 28), paintFor('#fffefa'))
     sclera.add(new T.Mesh(sclera.geometry, ink))
     eye.add(sclera)
     const rim = new Part()
@@ -106,7 +116,7 @@ export function addEyes(head: Part, name: string, skin: string, lashes = false) 
       }
       return [sin(lo) * cos(a), sin(lo) * sin(a), cos(lo) + 0.044]
     }), 0.046)
-    const pupil = new T.Mesh(new T.SphereGeometry(0.113, 12, 8), new T.MeshBasicMaterial({ color: black }))
+    const pupil = new T.Mesh(new T.SphereGeometry(0.113, 12, 8), paintFor(black))
     eye.add(pupil)
     rim.finish()
     eye.add(rim)
