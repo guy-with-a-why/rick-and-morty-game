@@ -1,4 +1,4 @@
-import { chromium } from 'playwright-core'
+import { launch, startup } from './chrome.mjs'
 import { preview } from 'vite'
 import { mkdir } from 'node:fs/promises'
 import assert from 'node:assert/strict'
@@ -9,7 +9,7 @@ const server = await preview({ preview: { host: '127.0.0.1', port: 0 } })
 let browser
 try {
   await mkdir('test-results/underground', { recursive: true })
-  browser = await chromium.launch({ channel: 'chrome' })
+  browser = await launch()
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } })
   const errors = []
   page.on('pageerror', (e) => errors.push(String(e)))
@@ -17,7 +17,7 @@ try {
     if (m.type() === 'error') errors.push(m.text())
   })
   await page.goto(server.resolvedUrls.local[0] + '?seed=42&telemetry')
-  await page.getByRole('button', { name: 'Enter garage' }).click()
+  await page.getByRole('button', { name: 'Enter garage' }).click(startup)
   const wait = (text) =>
     page.waitForFunction((t) => document.querySelector('pre').textContent.includes(t), text, {
       timeout: 10000,

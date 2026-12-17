@@ -1,4 +1,4 @@
-import { chromium } from 'playwright-core'
+import { launch, startup } from './chrome.mjs'
 import assert from 'node:assert/strict'
 import { mkdir, readdir } from 'node:fs/promises'
 import { join, relative, sep } from 'node:path'
@@ -7,7 +7,7 @@ import { preview } from 'vite'
 const server = await preview({ preview: { host: '127.0.0.1', port: 0 } })
 let browser
 try {
-  browser = await chromium.launch({ channel: 'chrome', headless: true })
+  browser = await launch()
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } })
   const errors = []
   page.on('pageerror', (e) => {
@@ -25,7 +25,6 @@ try {
   const button = page.getByRole('button')
   // The six-second splash and shader warmup can outlast an in-game action.
   const enter = page.getByRole('button', { name: 'Enter garage' })
-  const startup = { timeout: 20000 }
   await enter.waitFor(startup)
   // Both worlds and all items preload before the menu opens.
   const assets = (await readdir('public', { recursive: true, withFileTypes: true }))

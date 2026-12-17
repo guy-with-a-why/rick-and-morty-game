@@ -1,7 +1,7 @@
 // Fixed eye-level views for comparing the environment across art passes.
 // Run "node tests/review-house.mjs [view ...]" separately from the input walkthrough.
 // BENCH_FRAMES=90 node tests/review-house.mjs cruiserGlass cruiserRear cruiser
-import { chromium } from 'playwright-core'
+import { launch } from './chrome.mjs'
 import { mkdir } from 'node:fs/promises'
 import { createServer } from 'vite'
 
@@ -279,7 +279,7 @@ const server = await createServer({ server: { host: '127.0.0.1', port: 0, hmr: f
 let browser
 try {
   await server.listen()
-  browser = await chromium.launch({ channel: 'chrome' })
+  browser = await launch()
   const frames = Number(process.env.BENCH_FRAMES || 0)
   const viewport = frames ? { width: 1920, height: 1080 } : { width: 1280, height: 720 }
   const page = await browser.newPage({ viewport })

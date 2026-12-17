@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
-import { chromium } from 'playwright-core'
+import { launch, startup } from './chrome.mjs'
 import { preview } from 'vite'
 
 // Tap the game's final output, including its volume control and dynamics.
@@ -10,7 +10,7 @@ let browser
 try {
   const requireGesture = process.env.AUDIO_REQUIRE_GESTURE === '1'
   const policy = requireGesture ? 'document-user-activation-required' : 'no-user-gesture-required'
-  browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--autoplay-policy=' + policy] })
+  browser = await launch({ args: ['--autoplay-policy=' + policy] })
   const page = await browser.newPage({ viewport: { width: 960, height: 600 } })
   page.on('console', msg => {
     if (['error', 'warning'].includes(msg.type())) console.log(msg.text())
@@ -63,7 +63,7 @@ try {
     assert.ok(await page.locator('#loading').isVisible())
   }
   await page.screenshot({ path: 'test-results/audio-loading.png' })
-  await page.getByRole('button', { name: 'Enter garage' }).waitFor()
+  await page.getByRole('button', { name: 'Enter garage' }).waitFor(startup)
   assert.ok(await volume.isVisible())
   const sound = page.locator('.volume label')
   if (requireGesture) {
@@ -91,7 +91,7 @@ try {
   await page.screenshot({ path: 'test-results/audio-menu.png' })
   await writeFile('test-results/title-audio.webm', Buffer.from(await page.evaluate(() => window.endTake()), 'base64'))
   await page.evaluate(() => window.startTake())
-  await page.getByRole('button', { name: 'Enter garage' }).click()
+  await page.getByRole('button', { name: 'Enter garage' }).click(startup)
   page.setDefaultTimeout(10000)
   const wait = text => page.waitForFunction(t => document.querySelector('pre').textContent.includes(t), text)
   await wait('active / ground')

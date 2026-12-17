@@ -1,5 +1,5 @@
 // Fixed art review views, independent of the player walkthrough and HUD.
-import { chromium } from 'playwright-core'
+import { launch } from './chrome.mjs'
 import { mkdir } from 'node:fs/promises'
 import { createServer } from 'vite'
 
@@ -119,7 +119,7 @@ let browser
 try {
   await mkdir('test-results/underground', { recursive: true })
   await server.listen()
-  browser = await chromium.launch({ channel: 'chrome' })
+  browser = await launch()
   const page = await browser.newPage({ viewport: { width: 1600, height: 900 } })
   const errors = []
   page.on('pageerror', e => errors.push(e))

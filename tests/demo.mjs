@@ -1,6 +1,6 @@
 // One continuous Chrome take driven entirely by mouse and keyboard events.
 // Requires a production build, desktop Chrome and ffmpeg on PATH.
-import { chromium } from 'playwright-core'
+import { launch, startup } from './chrome.mjs'
 import { preview } from 'vite'
 import { mkdir, writeFile, mkdtemp, unlink, rmdir } from 'node:fs/promises'
 import { execFileSync } from 'node:child_process'
@@ -12,7 +12,7 @@ const folder = await mkdtemp('test-results/take-')
 const server = await preview({ preview: { host: '127.0.0.1', port: 0 } })
 let browser
 try {
-  browser = await chromium.launch({ channel: 'chrome', headless: true })
+  browser = await launch()
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } })
   page.on('pageerror', console.error)
   page.on('console', (m) => {
@@ -20,7 +20,7 @@ try {
   })
   await page.goto(server.resolvedUrls.local[0] + '?seed=42&telemetry')
   const play = page.getByRole('button', { name: 'Enter garage' })
-  await play.waitFor()
+  await play.waitFor(startup)
   const capture = await page.context().newCDPSession(page)
   const frames = []
   capture.on('Page.screencastFrame', ({ data, metadata, sessionId }) => {

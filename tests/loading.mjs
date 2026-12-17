@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
-import { chromium } from 'playwright-core'
+import { launch, startup } from './chrome.mjs'
 import { preview } from 'vite'
 
 const server = await preview({ preview: { host: '127.0.0.1', port: 0 } })
 let browser
 try {
-  browser = await chromium.launch({ channel: 'chrome', headless: true })
+  browser = await launch()
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
   const errors = []
   page.on('pageerror', e => errors.push(e))
@@ -50,7 +50,7 @@ try {
     [true, true, true])
   const first = await loading.locator('img').first().getAttribute('src')
   release()
-  await enter.click()
+  await enter.click(startup)
   assert.equal(await loading.count(), 0)
   await page.waitForFunction(() => document.pointerLockElement && document.querySelector('pre').textContent.includes('adjust'))
   await page.keyboard.down('s')

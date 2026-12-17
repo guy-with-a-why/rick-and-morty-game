@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
-import { chromium } from 'playwright-core'
+import { launch, startup } from './chrome.mjs'
 import { preview } from 'vite'
 
 const server = await preview({ preview: { host: '127.0.0.1', port: 0 } })
@@ -8,7 +8,7 @@ const portrait = { width: 390, height: 844 }
 const landscape = { width: 844, height: 390 }
 let browser
 try {
-  browser = await chromium.launch({ channel: 'chrome', headless: true })
+  browser = await launch()
   const page = await browser.newPage({ viewport: portrait, isMobile: true, hasTouch: true, deviceScaleFactor: 2 })
   const errors = []
   page.on('pageerror', e => errors.push(e))
@@ -26,7 +26,7 @@ try {
   await mkdir('test-results', { recursive: true })
   await page.goto(server.resolvedUrls.local[0] + '?seed=42&telemetry')
   await page.locator('#rotate').waitFor()
-  await page.locator('#loading').waitFor({ state: 'detached', timeout: 35000 })
+  await page.locator('#loading').waitFor({ state: 'detached', ...startup })
   page.setDefaultTimeout(6000)
   assert.ok(await page.locator('main button').isHidden())
   await shot('portrait')
