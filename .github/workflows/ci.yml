@@ -155,32 +155,3 @@ jobs:
         with:
           name: gpu-frames-${{ matrix.season }}
           path: test-results/
-
-  deploy:
-    name: Deploy ${{ contains(github.ref_name, '-') && 'staging' || 'production' }}
-    # Only a version tag deploys, once every gate has passed on it (ADR 6).
-    needs: [static, unit, smoke, budget, gpu-suite, gpu-frames]
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    concurrency:
-      group: deploy-${{ contains(github.ref_name, '-') && 'staging' || 'production' }}
-      cancel-in-progress: false
-    environment:
-      name: ${{ contains(github.ref_name, '-') && 'staging' || 'production' }}
-      url: ${{ contains(github.ref_name, '-') && vars.STAGING_URL || vars.PRODUCTION_URL }}
-    env:
-      SITE_URL: ${{ contains(github.ref_name, '-') && vars.STAGING_URL || vars.PRODUCTION_URL }}
-      WRANGLER_SEND_METRICS: 'false'
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-      - run: npm ci
-      - run: npm run build
-      - name: wrangler deploy
-        run: npx wrangler deploy ${{ contains(github.ref_name, '-') && '--env staging' || '' }} --message "$GITHUB_REF_NAME"
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
