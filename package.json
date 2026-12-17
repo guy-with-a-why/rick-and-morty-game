@@ -9,6 +9,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host 127.0.0.1",
     "test": "node --import tsx --test tests/*.test.ts",
+    "coverage": "node tests/coverage.mjs",
     "test:browser": "npm run build && node tests/browser.mjs",
     "test:residence": "npm run build && node tests/residence.mjs"
   },
