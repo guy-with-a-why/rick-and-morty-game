@@ -15,6 +15,7 @@ import { garage } from './garage'
 import { Motion, dt, eyeOffset } from './motion'
 import type { Mixer } from './audio'
 import { touchControls } from './touch'
+import { onPress } from './press'
 import { Soundscape } from './soundscape'
 import { seasonFor } from './season'
 import { Present, christmasSolids } from './present'
@@ -153,16 +154,9 @@ export async function main(audio: Mixer) {
     audio.play(false)
     status.textContent = 'Mouse capture failed. Click again or open in a desktop browser.'
   }
-  // A touch starts on release. After a rotation with fingers down, the browser may never turn the tap into a click.
-  let touchStart = -Infinity
-  play.addEventListener('pointerup', (e) => {
-    if (e.pointerType !== 'touch') return
-    touchStart = e.timeStamp
-    void begin()
-  })
-  play.onclick = (e) => {
-    if (e.timeStamp - touchStart > 600) void begin()
-  }
+  const press = onPress(() => void begin())
+  play.addEventListener('pointerup', press.lift)
+  play.onclick = press.click
   async function begin() {
     const touchMode = document.documentElement.classList.contains('touch')
     if (touchMode && portrait.matches) return

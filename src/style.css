@@ -172,6 +172,8 @@ main button {
   text-transform: uppercase;
   letter-spacing: 1px;
   transition: background 0.15s;
+  /* A pan cancels the touch, so a drifting thumb must not pan. */
+  touch-action: none;
 }
 main button:hover,
 main button:focus-visible {
