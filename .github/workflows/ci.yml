@@ -85,6 +85,9 @@ jobs:
       - run: node tests/loading.mjs
       - run: node tests/audio.mjs
       - run: node tests/performance.mjs
+      - run: node tests/performance.mjs
+        env:
+          SEASON: christmas
       - run: node tests/budget.mjs
         env:
           ENFORCE_FPS: 1

@@ -2,6 +2,7 @@ import { launch, startup } from './chrome.mjs'
 import { preview } from 'vite'
 import { mkdir, writeFile } from 'node:fs/promises'
 import os from 'node:os'
+import { power } from './power.mjs'
 
 // A short, repeatable rendering sample, separate from the traversal tests.
 // Run a built copy with the same viewport and seed for each comparison.
@@ -12,7 +13,8 @@ const frames = Number(process.env.FRAMES || 90)
 const warm = Number(process.env.WARM || 15)
 // ROUTE=spawn samples only the three views from the spawn point.
 const route = process.env.ROUTE || 'full'
-const report = { route, viewport: [width, height], frames, scenes: {} }
+const season = process.env.SEASON || 'off'
+const report = { season, route, viewport: [width, height], frames, scenes: {} }
 const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', port: 0 } })
 let browser
 async function measure() {
@@ -47,7 +49,7 @@ async function measure() {
     }
   })
   const start = Date.now()
-  await page.goto(server.resolvedUrls.local[0] + '?seed=42&telemetry')
+  await page.goto(server.resolvedUrls.local[0] + `?season=${season}&seed=42&telemetry`)
   const enter = page.getByRole('button', { name: 'Enter garage' })
   await enter.waitFor(startup)
   await page.waitForFunction(() => !document.querySelector('main button').disabled, undefined, startup)
@@ -76,7 +78,7 @@ async function measure() {
       size: [gl.drawingBufferWidth, gl.drawingBufferHeight],
     }
   })
-  report.machine = { cpu: os.cpus()[0].model, chrome: browser.version(), ...details }
+  report.machine = { cpu: os.cpus()[0].model, chrome: browser.version(), power: power(), ...details }
   console.log({ outDir, ...report.machine, ...report.load })
   await mkdir('test-results', { recursive: true })
   async function sample(name, yaw, pitch, sweep = 0.15) {
@@ -212,7 +214,7 @@ async function measure() {
 }
 try {
   await measure()
-  await writeFile('test-results/performance.json', JSON.stringify(report, null, 2) + '\n')
+  await writeFile(`test-results/performance-${season}.json`, JSON.stringify(report, null, 2) + '\n')
 } finally {
   await browser?.close()
   await server.close()

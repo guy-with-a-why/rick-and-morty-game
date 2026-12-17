@@ -37,7 +37,7 @@ try {
     await paused
     await route.continue()
   })
-  await page.goto(server.resolvedUrls.local[0] + '?seed=42&telemetry', { waitUntil: 'domcontentloaded' })
+  await page.goto(server.resolvedUrls.local[0] + '?season=off&seed=42&telemetry', { waitUntil: 'domcontentloaded' })
   await loading.waitFor()
   await page.waitForFunction(() => performance.now() > 6500 &&
     performance.getEntriesByType('resource').filter(r => r.name.endsWith('.glb')).length >= 5)

@@ -18,7 +18,7 @@ try {
   page.on('console', (m) => {
     if (m.type() === 'error' || m.text().startsWith('Route')) console.log(m.text())
   })
-  await page.goto(server.resolvedUrls.local[0] + '?seed=42&telemetry')
+  await page.goto(server.resolvedUrls.local[0] + '?season=off&seed=42&telemetry')
   const play = page.getByRole('button', { name: 'Enter garage' })
   await play.waitFor(startup)
   const capture = await page.context().newCDPSession(page)

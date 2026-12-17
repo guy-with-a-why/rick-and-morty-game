@@ -16,7 +16,7 @@ try {
   page.on('console', (m) => {
     if (m.type() === 'error') errors.push(m.text())
   })
-  await page.goto(server.resolvedUrls.local[0] + '?seed=42&telemetry')
+  await page.goto(server.resolvedUrls.local[0] + '?season=off&seed=42&telemetry')
   await page.getByRole('button', { name: 'Enter garage' }).click(startup)
   const wait = (text) =>
     page.waitForFunction((t) => document.querySelector('pre').textContent.includes(t), text, {

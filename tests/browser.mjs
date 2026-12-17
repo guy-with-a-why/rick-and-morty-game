@@ -20,7 +20,7 @@ try {
       console.error(msg.text())
     }
   })
-  await page.goto(server.resolvedUrls.local[0] + '?seed=42&delay=650')
+  await page.goto(server.resolvedUrls.local[0] + '?season=off&seed=42&delay=650')
   page.setDefaultTimeout(7000)
   const button = page.getByRole('button')
   // The six-second splash and shader warmup can outlast an in-game action.
@@ -306,7 +306,7 @@ try {
   await page.waitForFunction(() => document.querySelector('pre').innerText.includes('active / ground'))
   await page.evaluate(() => window.dispatchEvent(new Event('blur')))
   await page.waitForFunction(() => !document.pointerLockElement && !document.querySelector('main').hidden)
-  await page.goto(server.resolvedUrls.local[0] + '?seed=42')
+  await page.goto(server.resolvedUrls.local[0] + '?season=off&seed=42')
   await enter.click(startup)
   await page.waitForFunction(() => document.pointerLockElement !== null)
   await page.keyboard.press('F3')

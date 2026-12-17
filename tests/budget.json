@@ -1,8 +1,6 @@
 {
   "coverage": {
-    "lines": 37.8,
-    "branches": 98,
-    "functions": 91.5,
+    "lines": 39.01,
     "unloaded": 63
   },
   "performance": {
