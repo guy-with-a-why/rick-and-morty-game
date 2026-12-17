@@ -41,6 +41,12 @@ The original sound effects, ambience and title music are synthesized offline. Th
 
 Run `npm test` for the unit tests. Run `npm run build && node tests/mobile.mjs` to check touch input and rotation in Chrome mobile emulation. Use `npm run build` to create `dist/` and `npm run preview` to play that build locally.
 
+### Quality gates
+
+CI runs the type check, audit, CodeQL, `npm run coverage`, `npm run test:smoke` and the performance budget on every push. [ADR 1](docs/adr/0001-ci-quality-gates.md) sets out what each gate covers. [`docs/baseline.md`](docs/baseline.md) has the numbers to beat.
+
+The browser suites use Google Chrome by default. Set `CHROME_CHANNEL=bundled` to use Playwright's headless shell after `npx playwright-core install chromium-headless-shell`. Without a GPU they render on SwiftShader, which is too slow for the gameplay suites. Set `GPU=nvidia` or `GPU=integrated` to render headless on a Linux GPU. `npm run test:perf` samples the full route, and `ENFORCE_FPS=1` fails any scene that misses 60 FPS.
+
 ## Credits
 
 **[Rick and Morty](https://press.wbd.com/na/synopses/rick-and-morty-series-description?language_content_entity=en)** was created by **Dan Harmon and Justin Roiland** for Adult Swim. Special thanks to the show’s character designers, background artists and animators for the Smith family and the world around them.
