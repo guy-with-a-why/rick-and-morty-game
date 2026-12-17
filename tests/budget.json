@@ -6,9 +6,11 @@
   "performance": {
     "frameTargetP95Ms": 16.7,
     "frameRateMin": 57,
-    "frameClearP95Ms": 15,
+    "frameClearP95Ms": 13,
     "frameRateClear": 59,
-    "frameExceptions": {},
+    "frameExceptions": {
+      "linked": "https://github.com/guy-with-a-why/rick-and-morty-game/issues/60"
+    },
     "loadBytes": 28547363,
     "mainChunkBytes": 5741238,
     "scenes": {
