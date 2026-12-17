@@ -3,6 +3,7 @@ name: CI
 on:
   push:
     branches: [main]
+    tags: ['v*']
   pull_request:
   workflow_dispatch:
 
@@ -155,18 +156,21 @@ jobs:
           name: gpu-frames-${{ matrix.season }}
           path: test-results/
 
-  deploy-staging:
-    name: Deploy staging
-    # Staging only moves once every gate on `main` has passed (ADR 5).
+  deploy:
+    name: Deploy ${{ contains(github.ref_name, '-') && 'staging' || 'production' }}
+    # Only a version tag deploys, once every gate has passed on it (ADR 6).
     needs: [static, unit, smoke, budget, gpu-suite, gpu-frames]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    concurrency:
+      group: deploy-${{ contains(github.ref_name, '-') && 'staging' || 'production' }}
+      cancel-in-progress: false
     environment:
-      name: staging
-      url: ${{ vars.STAGING_URL }}
+      name: ${{ contains(github.ref_name, '-') && 'staging' || 'production' }}
+      url: ${{ contains(github.ref_name, '-') && vars.STAGING_URL || vars.PRODUCTION_URL }}
     env:
-      SITE_URL: ${{ vars.STAGING_URL }}
+      SITE_URL: ${{ contains(github.ref_name, '-') && vars.STAGING_URL || vars.PRODUCTION_URL }}
       WRANGLER_SEND_METRICS: 'false'
     steps:
       - uses: actions/checkout@v7
@@ -175,7 +179,8 @@ jobs:
           node-version-file: .nvmrc
       - run: npm ci
       - run: npm run build
-      - run: npx wrangler deploy --env staging --message "${GITHUB_SHA::7}"
+      - name: wrangler deploy
+        run: npx wrangler deploy ${{ contains(github.ref_name, '-') && '--env staging' || '' }} --message "$GITHUB_REF_NAME"
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
