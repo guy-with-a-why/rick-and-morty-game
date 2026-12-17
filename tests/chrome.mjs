@@ -18,11 +18,11 @@ const gpus = {
 // Start-up includes a fixed 6 s splash and shader warm-up, which take minutes on SwiftShader.
 export const startup = { timeout: 180000 }
 
-export function launch({ args = [], headless = true, ...options } = {}) {
+export async function launch({ args = [], headless = true, ...options } = {}) {
   const channel = process.env.CHROME_CHANNEL ?? 'chrome'
   const gpu = gpus[process.env.GPU]
   if (process.env.GPU && !gpu) throw new Error('Unknown GPU ' + process.env.GPU)
-  return chromium.launch({
+  const browser = await chromium.launch({
     ...options,
     channel: channel === 'bundled' ? undefined : channel,
     headless,
@@ -32,4 +32,21 @@ export function launch({ args = [], headless = true, ...options } = {}) {
       '--enable-precise-memory-info', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-background-timer-throttling',
       ...(gpu?.args ?? []), ...args],
   })
+  if (gpu) await requireGPU(browser)
+  return browser
+}
+
+// A lost GPU falls back to SwiftShader without an error, and every suite then fails on timing.
+async function requireGPU(browser) {
+  const page = await browser.newPage()
+  const renderer = await page.evaluate(() => {
+    const gl = document.createElement('canvas').getContext('webgl2')
+    const info = gl?.getExtension('WEBGL_debug_renderer_info')
+    return info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : 'no WebGL 2'
+  })
+  await page.close()
+  if (/SwiftShader|no WebGL/.test(renderer)) {
+    await browser.close()
+    throw new Error(`GPU=${process.env.GPU} but Chrome renders on ${renderer}`)
+  }
 }
