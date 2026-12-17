@@ -5,7 +5,7 @@ These rules hold for every session, local or cloud. Issues live on `guy-with-a-w
 ## Workflow
 - Commit straight to `main`. No pull requests until the project is in a good state.
 - One-line conventional commits that tell the project's story: the change, then its outcome. End AI commits with a `Co-Authored-By` trailer.
-- Before pushing, run `npx tsc --noEmit`, `npm run coverage` and `npm run test:smoke` after `npm run build`. CI runs the same gates plus the spawn budget, and the gameplay suites on the GPU runners (ADR 9).
+- Before pushing, run `npx tsc --noEmit`, `npm run coverage` and `npm run test:smoke` after `npm run build`. CI runs the same gates plus the spawn budget. The gameplay suites run on the GPU runners for pull requests and by hand before a release (ADR 10).
 - File every bug or regression you find as an issue, even if you fix it.
 
 ## Quality
