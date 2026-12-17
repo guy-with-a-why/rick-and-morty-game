@@ -43,7 +43,7 @@ Run `npm test` for the unit tests. Run `npm run build && node tests/mobile.mjs` 
 
 ### Quality gates
 
-CI runs the type check, audit, CodeQL, unit tests with coverage, the smoke test and the spawn budget on GitHub-hosted runners in under five minutes ([ADR 8](docs/adr/0008-lean-ci-on-hosted-runners.md)). Frame times and the gameplay suites run on a machine with a GPU before each release. [`docs/baseline.md`](docs/baseline.md) has the numbers to beat.
+CI runs the type check, audit, CodeQL, unit tests with coverage, the smoke test and the spawn budget on GitHub-hosted runners in under five minutes. The gameplay suites run three at a time on the GPU runners and finish within ten minutes ([ADR 9](docs/adr/0009-gameplay-suites-on-parallel-gpu-runners.md)). Frame times run alone on a GPU before each release. [`docs/baseline.md`](docs/baseline.md) has the numbers to beat.
 
 [ADR 5](docs/adr/0005-host-on-cloudflare-workers.md) puts hosting on Cloudflare Workers static assets. Nothing deploys until the Rust port ([ADR 7](docs/adr/0007-pause-deploys-until-the-port.md)). Set `CROSS_ORIGIN_ISOLATED=1` at build time to serve COOP and COEP headers.
 

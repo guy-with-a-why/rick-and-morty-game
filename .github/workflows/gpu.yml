@@ -1,0 +1,44 @@
+name: GPU
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gpu-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  suite:
+    name: GPU ${{ matrix.suite }}
+    runs-on: [self-hosted, linux, gpu]
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      # Longest first, so three runners finish close together.
+      matrix:
+        suite: [residence, underground, browser, audio, loading, mobile]
+    env:
+      CHROME_CHANNEL: bundled
+      GPU: nvidia
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx playwright-core install chromium-headless-shell
+      - run: npm run build
+      - run: node tests/${{ matrix.suite }}.mjs
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: gpu-${{ matrix.suite }}
+          path: test-results/
+          if-no-files-found: ignore
