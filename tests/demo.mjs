@@ -18,7 +18,7 @@ try {
   page.on('console', (m) => {
     if (m.type() === 'error' || m.text().startsWith('Route')) console.log(m.text())
   })
-  await page.goto(server.resolvedUrls.local[0] + '?season=off&seed=42&telemetry')
+  await page.goto(server.resolvedUrls.local[0] + '?season=off&seed=42')
   const play = page.getByRole('button', { name: 'Enter garage' })
   await play.waitFor(startup)
   const capture = await page.context().newCDPSession(page)
@@ -36,12 +36,11 @@ try {
   await play.click()
   await page.waitForFunction(() => !!document.pointerLockElement)
   const result = await page.evaluate(async () => {
-    const read = () => document.querySelector('pre').textContent.split('\n')
-    const values = (i) => read()[i].split(/\s+/).slice(1).map(Number)
+    const state = () => window.telemetry
     const frame = async () => {
       await new Promise((resolve) => requestAnimationFrame(resolve))
-      const elapsed = values(1)[0]
-      if (elapsed > 34) console.log('Route slow frame', elapsed, read()[2], read()[5])
+      const elapsed = state().frame.ms
+      if (elapsed > 34) console.log('Route slow frame', elapsed, state().position, state().portal.state)
       timings.push(elapsed)
     }
     const timings = [],
@@ -49,23 +48,28 @@ try {
     const until = async (check, label, timeout = 9000) => {
       const start = performance.now()
       while (!check()) {
-        if (performance.now() - start > timeout) throw Error(label + ' ' + read().join(' '))
+        if (performance.now() - start > timeout) throw Error(label + ' ' + JSON.stringify(state()))
         await frame()
       }
     }
-    const wait = (text) => until(() => read().join(' ').includes(text), text)
+    // A string matches when the field includes it.
+    const is = (path, expected) =>
+      until(() => {
+        const value = path.split('.').reduce((v, key) => v?.[key], state())
+        return typeof value === 'string' && typeof expected === 'string' ? value.includes(expected) : value === expected
+      }, path + ' ' + expected)
     const hold = async (ms) => {
       const start = performance.now()
       await until(() => performance.now() - start > ms, 'hold')
     }
     const walk = async (code, axis, goal, sign) => {
       window.dispatchEvent(new KeyboardEvent('keydown', { code }))
-      await until(() => sign * (values(2)[axis] - goal) >= 0, code)
+      await until(() => sign * (state().position[axis] - goal) >= 0, code)
       window.dispatchEvent(new KeyboardEvent('keyup', { code }))
       await frame()
     }
     const face = async (yaw, pitch, duration) => {
-      const [y, p] = values(4)
+      const [y, p] = state().look
       const delta = Math.atan2(Math.sin(yaw - y), Math.cos(yaw - y))
       const start = performance.now()
       let dx = 0,
@@ -87,13 +91,14 @@ try {
     const clear = async () => {
       window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyR' }))
       window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyR' }))
-      await wait('PORTAL  idle')
+      await is('portal.state', 'idle')
       await hold(280)
     }
-    const milestone = (name) => console.log('Route', name, read()[2], read()[9], read()[10])
+    const milestone = (name) =>
+      console.log('Route', name, state().position, state().detail.art, state().detail.morty)
     await hold(420)
     await face(-1.16, -0.23, 960)
-    await wait('ready / garage')
+    await is('detail.art', 'ready / garage')
     await hold(460)
     await face(0, -0.17, 580)
     await walk('KeyW', 2, -3.596, -1)
@@ -107,19 +112,19 @@ try {
     await face(-Math.PI, -0.08, 840)
     await walk('KeyW', 2, 2.77, 1)
     await face(-Math.PI / 2, -0.12, 840)
-    const [x, , z] = values(2)
+    const [x, , z] = state().position
     await face(-Math.atan2(3.2 - x, z - 0.84), -0.12, 390)
     click(2)
-    await wait('PORTAL  waiting')
+    await is('portal.state', 'waiting')
     await face(Math.PI / 2, -0.115, 1330)
     click()
-    await wait('PAIR    local')
+    await is('portal.pair', 'local')
     milestone('link')
     await hold(600)
     await walk('KeyW', 0, -1.85, -1)
     await walk('KeyA', 2, 4.04, 1)
     await face(0.705, -0.22, 590)
-    await wait('ready / waiting')
+    await is('detail.art', 'ready / waiting')
     milestone('through the link')
     await hold(1450)
     await clear()
@@ -129,17 +134,17 @@ try {
     await face(-Math.PI / 2, -0.12, 1440)
     await hold(480)
     click()
-    await wait('PORTAL  open')
+    await is('portal.state', 'open')
     await hold(790)
     window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' }))
-    await wait('WORLD   Underground B')
+    await is('room', 'lab')
     crossings.push(timings.length)
     milestone('away')
     await walk('KeyW', 2, 5.88, -1)
     await face(Math.PI, -0.08, 1720)
     await hold(510)
     window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' }))
-    await wait('TRIPS  2')
+    await is('portal.trips', 2)
     crossings.push(timings.length)
     milestone('return')
     await walk('KeyW', 0, 0.36, -1)
@@ -153,11 +158,11 @@ try {
     await face(0.21, 0.08, 480)
     await hold(1550)
     milestone('street')
-    return { read: read(), timings, crossings }
+    return { read: state(), timings, crossings }
   })
   await capture.send('Page.stopScreencast')
-  assert.match(result.read[0], /Garage/)
-  assert.match(result.read[8], /TRIPS  2/)
+  assert.equal(result.read.room, 'garage')
+  assert.equal(result.read.portal.trips, 2)
   await Promise.all(frames.map((f) => f.save))
   const list = frames
     .map(

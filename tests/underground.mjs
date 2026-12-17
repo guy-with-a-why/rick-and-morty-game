@@ -1,4 +1,5 @@
 import { launch, startup } from './chrome.mjs'
+import { field, read } from './telemetry.mjs'
 import { preview } from 'vite'
 import { mkdir } from 'node:fs/promises'
 import assert from 'node:assert/strict'
@@ -16,29 +17,19 @@ try {
   page.on('console', (m) => {
     if (m.type() === 'error') errors.push(m.text())
   })
-  await page.goto(server.resolvedUrls.local[0] + '?season=off&seed=42&telemetry')
+  await page.goto(server.resolvedUrls.local[0] + '?season=off&seed=42')
   await page.getByRole('button', { name: 'Enter garage' }).click(startup)
-  const wait = (text) =>
-    page.waitForFunction((t) => document.querySelector('pre').textContent.includes(t), text, {
-      timeout: 10000,
-    })
-  await wait('active / ground')
+  await page.waitForFunction(() => window.telemetry.state === 'active' && window.telemetry.grounded)
   const go = (x, z, look = false, pitch = -0.09) =>
     page.evaluate(
       async ([x, z, look, pitch]) => {
-        const telemetry = () =>
-          document
-            .querySelector('pre')
-            .textContent.split('\n')
-            .map((l) => l.trim().split(/\s+/).slice(1).map(Number))
         const key = (type) => window.dispatchEvent(new KeyboardEvent(type, { code: 'KeyW' }))
         const frame = () => new Promise((resolve) => requestAnimationFrame(resolve))
         const start = performance.now()
         try {
           while (true) {
-            const t = telemetry()
-            const [px, , pz] = t[2],
-              [yaw, vertical] = t[4]
+            const [px, , pz] = window.telemetry.position,
+              [yaw, vertical] = window.telemetry.look
             if (!look && Math.hypot(px - x, pz - z) < 0.245) break
             if (performance.now() - start > 8000)
               throw Error('Stalled at ' + [px, pz] + ' walking to ' + [x, z])
@@ -75,20 +66,20 @@ try {
   // Seed 42 opens B1 by the workbench, facing the research passage.
   await go(0, 2.8)
   await go(3.2, 2.8, true)
-  await wait('TARGET  wall')
+  await field(page, 'portal.target', 'wall')
   await page.mouse.down()
   await page.mouse.up()
-  await wait('wall → B1').catch(async (err) => {
-    console.log(await page.locator('pre').textContent())
+  await field(page, 'portal.pair', 'wall → B1', { timeout: 10000 }).catch(async (err) => {
+    console.log(await read(page))
     throw err
   })
-  const cross = async (world) => {
+  const cross = async (room) => {
     await page.keyboard.down('w')
-    await wait('WORLD   ' + world)
+    await field(page, 'room', room, { timeout: 10000 })
     await page.keyboard.up('w')
-    await wait('active / ground')
+    await page.waitForFunction(() => window.telemetry.state === 'active' && window.telemetry.grounded)
   }
-  await cross('Underground B')
+  await cross('lab')
   await go(5, 5.75)
   const controlOnly = process.argv.includes('--control')
   const tankOnly = process.argv.includes('--tank')
@@ -166,11 +157,11 @@ try {
     await go(2, -8.67)
     await shot('tunnel', 2, -17.5, -0.035)
     await shot('portal-bay', 0.5, -9.25, -0.16)
-    await wait('TARGET  wall')
+    await field(page, 'portal.target', 'wall')
     await go(2, -12.41)
     await shot('junction', 2.71, -17, -0.02)
     await shot('c2', 3.5, -11.75, -0.12)
-    await wait('TARGET  wall')
+    await field(page, 'portal.target', 'wall')
     await go(2, -15.4)
     await shot('archive-entry', 2, -22.3)
     await go(2, -19.42)
@@ -312,8 +303,8 @@ try {
   await shot('return', 1.5, -2.5)
   await go(5, 6.1)
   await go(5, 8.5, true, 0)
-  await cross('Garage A')
-  await wait('TRIPS  2')
+  await cross('garage')
+  await field(page, 'portal.trips', 2)
   assert.deepEqual(errors, [])
   if (controlOnly) console.log('Passed the control room and return passage walkthrough.')
   else if (tankOnly) console.log('Passed sampling, the catwalk and the return through Control.')

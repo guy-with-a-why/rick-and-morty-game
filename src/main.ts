@@ -19,6 +19,7 @@ import { onPress } from './press'
 import { Soundscape } from './soundscape'
 import { seasonFor } from './season'
 import { Present, christmasSolids } from './present'
+import { createTelemetry, panel, portalState } from './telemetry'
 
 const canvas = document.querySelector('canvas')!
 const menu = document.querySelector('main')!
@@ -26,6 +27,8 @@ const play = menu.querySelector('button')!
 const status = document.querySelector('#error')!
 const aim = document.querySelector<HTMLElement>('#aim')!
 const debug = document.querySelector('pre')!
+const telemetry = createTelemetry()
+Object.assign(window, { telemetry })
 
 export async function main(audio: Mixer) {
   await RAPIER.init()
@@ -444,38 +447,28 @@ export async function main(audio: Mixer) {
         attr.needsUpdate = true
       }
     }
-    if (!debug.hidden || params.has('telemetry')) {
-      const view = pair?.inRoom(room)[0]
-      debug.textContent = [
-        'WORLD   ' + (room === 'garage' ? 'Garage A' : 'Underground B'),
-        'FRAME   ' + elapsed.toFixed(1) + ' ms',
-        'XYZ     ' +
-          curr
-            .toArray()
-            .map((n) => n.toFixed(3))
-            .join(' '),
-        'STATE   ' + (playing ? 'active' : 'paused') + ' / ' + (sim.grounded ? 'ground' : 'air'),
-        'LOOK    ' + yaw.toFixed(3) + ' ' + pitch.toFixed(3),
-        'PORTAL  ' +
-          (job
-            ? 'preparing'
-            : portals.closing
-              ? 'closing'
-              : view
-                ? 'open'
-                : portals.anchor
-                  ? 'waiting'
-                  : 'idle'),
-        'TARGET  ' + (candidate?.id ?? 'blocked'),
-        'PAIR    ' + (pair?.local ? 'local · left ↔ right' : view ? view.from.id + ' → ' + view.to.id : '—'),
-        'SEED    ' + seed + '   TRIPS  ' + transfers,
-        'ART     ' + art.report,
-        'MORTY   ' + art.routine.position.x.toFixed(2) + ' ' + art.routine.position.z.toFixed(2),
-        'HOUSE   ' + house.report,
-        'JERRY   ' + house.jerry.activity + ' lean ' + house.jerry.lean.toFixed(2),
-        'BREEZE  ' + (reducedMotion.matches ? 'still' : 'active'),
-      ].join('\n')
+    const exit = pair?.inRoom(room)[0]
+    telemetry.state = !started ? 'menu' : playing ? 'active' : 'paused'
+    telemetry.room = room
+    telemetry.position = [curr.x, curr.y, curr.z]
+    telemetry.look = [yaw, pitch]
+    telemetry.grounded = sim.grounded
+    telemetry.portal = {
+      state: portalState(!!job, portals.closing, !!exit, !!portals.anchor),
+      target: candidate?.id ?? null,
+      pair: pair?.local ? 'local' : exit ? exit.from.id + ' → ' + exit.to.id : null,
+      trips: transfers,
     }
+    telemetry.frame = { count: telemetry.frame.count + 1, ms: elapsed }
+    telemetry.detail = {
+      seed,
+      art: art.report,
+      morty: [art.routine.position.x, art.routine.position.z],
+      house: house.report,
+      jerry: house.jerry.activity + ' lean ' + house.jerry.lean.toFixed(2),
+      breeze: reducedMotion.matches ? 'still' : 'active',
+    }
+    if (!debug.hidden) debug.textContent = panel(telemetry)
     let pull = 0
     if (crossing && crossing.to.depth(camera.position) < 0) {
       const reverse = new Passage(crossing.to, crossing.from)

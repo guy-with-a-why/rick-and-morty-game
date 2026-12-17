@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { launch, startup } from './chrome.mjs'
+import { field, read } from './telemetry.mjs'
 import { preview } from 'vite'
 
 const server = await preview({ preview: { host: '127.0.0.1', port: 0 } })
@@ -37,7 +38,7 @@ try {
     await paused
     await route.continue()
   })
-  await page.goto(server.resolvedUrls.local[0] + '?season=off&seed=42&telemetry', { waitUntil: 'domcontentloaded' })
+  await page.goto(server.resolvedUrls.local[0] + '?season=off&seed=42', { waitUntil: 'domcontentloaded' })
   await loading.waitFor()
   await page.waitForFunction(() => performance.now() > 6500 &&
     performance.getEntriesByType('resource').filter(r => r.name.endsWith('.glb')).length >= 5)
@@ -52,7 +53,7 @@ try {
   release()
   await enter.click(startup)
   assert.equal(await loading.count(), 0)
-  await page.waitForFunction(() => document.pointerLockElement && document.querySelector('pre').textContent.includes('adjust'))
+  await page.waitForFunction(() => document.pointerLockElement && window.telemetry.detail.art?.includes('adjust'))
   await page.keyboard.down('s')
   await page.keyboard.press('Space')
   const sample = await page.evaluate(async () => {
@@ -73,8 +74,8 @@ try {
     return { p95: frames[Math.floor(frames.length * 0.95)], max: frames.at(-1), allocations: window.allocations }
   })
   await page.keyboard.up('s')
-  assert.match(await page.locator('pre').textContent(), / \/ adjust \/ /)
-  await page.waitForFunction(() => document.querySelector('pre').textContent.includes(' / ready / '))
+  assert.match((await read(page)).detail.art, / \/ adjust \/ /)
+  await field(page, 'detail.art', ' / ready / ')
   console.log('Opening gesture and turn (ms)', sample)
   assert.deepEqual(sample.allocations, [])
   assert.deepEqual(errors, [])

@@ -22,7 +22,6 @@ pub struct Telemetry {
 #[serde(rename_all = "lowercase")]
 pub enum RunState {
     #[default]
-    Loading,
     Menu,
     Active,
     Paused,
@@ -92,7 +91,7 @@ mod tests {
         let json: serde_json::Value = serde_json::from_str(&Telemetry::default().to_json()).unwrap();
         assert_eq!(json["version"], 1);
         assert_eq!(json["build"], "bevy");
-        assert_eq!(json["state"], "loading");
+        assert_eq!(json["state"], "menu");
         assert_eq!(json["room"], serde_json::Value::Null);
         assert_eq!(json["grounded"], serde_json::Value::Null);
         assert_eq!(json["position"].as_array().unwrap().len(), 3);

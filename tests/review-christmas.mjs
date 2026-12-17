@@ -1,6 +1,7 @@
 import { mkdir } from 'node:fs/promises'
 import { preview } from 'vite'
 import { launch, startup } from './chrome.mjs'
+import { settled } from './telemetry.mjs'
 
 // Screenshots of each Christmas decoration for review. `?at=` places the camera.
 const look = (from, to) => {
@@ -29,9 +30,9 @@ try {
     const page = await browser.newPage({ viewport: { width, height } })
     const errors = []
     page.on('pageerror', error => errors.push(error.message))
-    await page.goto(server.resolvedUrls.local[0] + `?seed=42&telemetry&season=${process.env.SEASON || 'christmas'}&at=${at}`)
+    await page.goto(server.resolvedUrls.local[0] + `?seed=42&season=${process.env.SEASON || 'christmas'}&at=${at}`)
     await page.getByRole('button', { name: 'Enter garage' }).click(startup)
-    await page.waitForFunction(() => document.querySelector('pre').textContent.includes('/ ground'), undefined, startup)
+    await settled(page, startup)
     if (name === 'present') {
       await page.keyboard.press('e')
       await page.waitForTimeout(900)

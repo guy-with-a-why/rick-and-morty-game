@@ -3,6 +3,8 @@ import { preview } from 'vite'
 import { mkdir, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import { power } from './power.mjs'
+import { countDraws } from './gpu-count.mjs'
+import { field, settled } from './telemetry.mjs'
 
 // A short, repeatable rendering sample, separate from the traversal tests.
 // Run a built copy with the same viewport and seed for each comparison.
@@ -31,39 +33,9 @@ async function measure() {
   page.on('console', (msg) => {
     if (msg.type() === 'error') errors.push(new Error(msg.text()))
   })
-  await page.addInitScript(() => {
-    const proto = WebGL2RenderingContext.prototype
-    let calls = 0,
-      triangles = 0,
-      cost = 0,
-      context
-    for (const key of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced']) {
-      const draw = proto[key]
-      proto[key] = function (...args) {
-        context = this
-        calls++
-        if (args[0] === 4)
-          triangles +=
-            (args[key.includes('Arrays') ? 2 : 1] / 3) * (key.includes('Instanced') ? args.at(-1) : 1)
-        return draw.apply(this, args)
-      }
-    }
-    const frame = window.requestAnimationFrame.bind(window)
-    window.requestAnimationFrame = (callback) =>
-      frame((now) => {
-        const start = performance.now()
-        callback(now)
-        context?.finish()
-        cost += performance.now() - start
-      })
-    window.resetStats = () => {
-      const result = { calls, triangles, cost }
-      calls = triangles = cost = 0
-      return result
-    }
-  })
+  await page.addInitScript(countDraws)
   const start = Date.now()
-  await page.goto(server.resolvedUrls.local[0] + `?season=${season}&seed=42&telemetry`)
+  await page.goto(server.resolvedUrls.local[0] + `?season=${season}&seed=42`)
   const enter = page.getByRole('button', { name: 'Enter garage' })
   await enter.waitFor(startup)
   await page.waitForFunction(() => !document.querySelector('main button').disabled, undefined, startup)
@@ -79,18 +51,17 @@ async function measure() {
     })),
   }
   await enter.click()
-  await page.waitForFunction(
-    () => document.pointerLockElement && document.querySelector('pre').textContent.includes('ground'),
-    undefined,
-    startup,
-  )
-  const details = await page.evaluate(() => {
-    const gl = document.querySelector('canvas').getContext('webgl2')
-    const info = gl.getExtension('WEBGL_debug_renderer_info')
-    return {
-      gpu: info && gl.getParameter(info.UNMASKED_RENDERER_WEBGL),
-      size: [gl.drawingBufferWidth, gl.drawingBufferHeight],
+  await settled(page, startup)
+  const details = await page.evaluate(async () => {
+    const canvas = document.querySelector('canvas')
+    const size = [canvas.width, canvas.height]
+    if (window.telemetry.backend === 'webgpu') {
+      const adapter = await navigator.gpu.requestAdapter()
+      return { gpu: `WebGPU ${adapter?.info.vendor} ${adapter?.info.architecture}`, size }
     }
+    const gl = canvas.getContext('webgl2')
+    const info = gl.getExtension('WEBGL_debug_renderer_info')
+    return { gpu: info && gl.getParameter(info.UNMASKED_RENDERER_WEBGL), size }
   })
   report.machine = { cpu: os.cpus()[0].model, chrome: browser.version(), power: power(), ...details }
   console.log({ outDir, ...report.machine, ...report.load })
@@ -98,10 +69,9 @@ async function measure() {
   async function sample(name, yaw, pitch, sweep = 0.15) {
     const stats = await page.evaluate(
       async ({ yaw, pitch, sweep, frames, warm }) => {
-        const read = () => document.querySelector('pre').textContent.split('\n')[4].split(/\s+/).map(Number)
         const next = () => new Promise(requestAnimationFrame)
         const turn = (y, p) => {
-          const [, a, b] = read()
+          const [a, b] = window.telemetry.look
           window.dispatchEvent(
             new MouseEvent('mousemove', {
               movementX: Math.round((a - y) * 500),
@@ -131,6 +101,7 @@ async function measure() {
           p99Ms: +percentile('cost', 0.99).toFixed(1),
           triangles: Math.round(percentile('triangles', 0.5)),
           draws: percentile('calls', 0.5),
+          indirect: percentile('indirect', 0.5),
         }
       },
       { yaw, pitch, sweep, frames, warm },
@@ -149,20 +120,19 @@ async function measure() {
   async function walk(yaw, axis, goal) {
     await page.evaluate(
       async ({ yaw, axis, goal }) => {
-        const read = (index) =>
-          document.querySelector('pre').textContent.split('\n')[index].split(/\s+/).map(Number)
-        const [, angle, pitch] = read(4)
+        const read = () => window.telemetry.position
+        const [angle, pitch] = window.telemetry.look
         window.dispatchEvent(
           new MouseEvent('mousemove', {
             movementX: Math.round((angle - yaw) * 500),
             movementY: Math.round((pitch + 0.1) * 500),
           }),
         )
-        const sign = Math.sign(goal - read(2)[axis])
+        const sign = Math.sign(goal - read()[axis])
         const start = performance.now()
         window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' }))
-        while ((goal - read(2)[axis]) * sign > 0) {
-          if (performance.now() - start > 10000) throw new Error('Blocked at ' + read(2))
+        while ((goal - read()[axis]) * sign > 0) {
+          if (performance.now() - start > 10000) throw new Error('Blocked at ' + read())
           await new Promise(requestAnimationFrame)
         }
         window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyW' }))
@@ -170,14 +140,13 @@ async function measure() {
       { yaw, axis, goal },
     )
   }
-  await walk(Math.PI, 3, 4.75)
+  await walk(Math.PI, 2, 4.75)
   await sample('street', Math.PI, -0.06)
-  await walk(0, 3, 2.66)
+  await walk(0, 2, 2.66)
   async function aim(z) {
     const angle = await page.evaluate((target) => {
-      const lines = document.querySelector('pre').textContent.split('\n')
-      const [, x, , z] = lines[2].split(/\s+/).map(Number)
-      const [, yaw, pitch] = lines[4].split(/\s+/).map(Number)
+      const [x, , z] = window.telemetry.position
+      const [yaw, pitch] = window.telemetry.look
       const angle = -Math.atan2(3.2 - x, z - target)
       window.dispatchEvent(
         new MouseEvent('mousemove', {
@@ -188,42 +157,42 @@ async function measure() {
       return angle
     }, z)
     await page.waitForFunction(
-      (y) => Math.abs(+document.querySelector('pre').textContent.split('\n')[4].split(/\s+/)[1] - y) < 0.003,
+      (y) => Math.abs(window.telemetry.look[0] - y) < 0.003,
       angle,
     )
-    await page.waitForFunction(() => document.querySelector('pre').textContent.includes('TARGET  wall'))
+    await field(page, 'portal.target', 'wall')
   }
   await aim(0.84)
   await page.mouse.down({ button: 'right' })
   await page.mouse.up({ button: 'right' })
-  await page.waitForFunction(() => document.querySelector('pre').textContent.includes('PORTAL  waiting'))
+  await field(page, 'portal.state', 'waiting')
   await aim(2.85)
   await page.mouse.down()
   await page.mouse.up()
-  await page.waitForFunction(() => document.querySelector('pre').textContent.includes('PAIR    local'))
+  await field(page, 'portal.pair', 'local')
   await sample('linked', -1.24, -0.1)
   await page.keyboard.press('r')
-  await page.waitForFunction(() => document.querySelector('pre').textContent.includes('PORTAL  idle'))
+  await field(page, 'portal.state', 'idle')
   const east = -Math.PI / 2
-  await walk(0, 3, -3.53)
-  await walk(east, 1, 5.08)
+  await walk(0, 2, -3.53)
+  await walk(east, 0, 5.08)
   await sample('kitchen', 0, -0.17)
-  await walk(Math.PI, 3, -3.3)
-  await walk(east, 1, 12.95)
-  await walk(0, 3, -4.73)
-  await walk(east, 1, 15.39)
-  await walk(Math.PI, 3, -2.98)
+  await walk(Math.PI, 2, -3.3)
+  await walk(east, 0, 12.95)
+  await walk(0, 2, -4.73)
+  await walk(east, 0, 15.39)
+  await walk(Math.PI, 2, -2.98)
   await sample('stairs', -0.893, 0.08)
-  await walk(east, 1, 17.91)
-  await walk(0, 3, -9.41)
+  await walk(east, 0, 17.91)
+  await walk(0, 2, -9.41)
   await sample('landing', 2.94, -0.569)
   // Fill the view with the closed slider to catch per-pixel glass lighting costs.
-  await walk(east, 1, 20.26)
-  await walk(Math.PI, 3, -5.08)
-  await walk(east, 1, 22.14)
-  await walk(Math.PI, 3, -3.49)
-  await walk(east, 1, 23.84)
-  await walk(Math.PI, 3, -3.04)
+  await walk(east, 0, 20.26)
+  await walk(Math.PI, 2, -5.08)
+  await walk(east, 0, 22.14)
+  await walk(Math.PI, 2, -3.49)
+  await walk(east, 0, 23.84)
+  await walk(Math.PI, 2, -3.04)
   await sample('balcony-glass', Math.PI, -0.06)
 }
 try {
