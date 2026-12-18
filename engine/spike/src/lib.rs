@@ -37,8 +37,8 @@ fn camera(order: isize) -> impl Bundle {
 }
 
 /// Adds the spike to an app that already has Bevy's default plugins.
-/// `clutter` adds that many spheres to load the frame like the TypeScript garage.
-pub fn build(app: &mut App, clutter: usize) {
+/// `clutter` adds spheres to load the frame like the TypeScript garage.
+pub fn build(app: &mut App, clutter: world::Clutter) {
     app.insert_resource(Time::<Fixed>::from_hz(60.0))
         .add_plugins((
             RapierPhysicsPlugin::<NoUserData>::default().in_fixed_schedule(),

@@ -7,7 +7,7 @@ The #16 spike: the garage shell in Bevy 0.20.1 on the web. It proves the hard pa
 - `bevy_rapier3d` 0.37 moves the capsule with Rapier's kinematic character controller, autostep and ground snap as in `src/motion.ts`.
 - Portal A on the garage's right wall shows the lab through a second camera that renders to a texture while A is on screen. Walking through either frame crosses to the other.
 - Input comes from the page's `window` events, as in the TypeScript game, so the same harness drives both builds. The page never takes pointer lock.
-- `?clutter=500` adds 500 spheres under the ceiling. The bench view then draws 156 calls and 387,183 triangles, against 157 and 387,203 in the TypeScript game.
+- `?clutter=500` adds 500 spheres under the ceiling. The bench view then draws 156 calls and 387,183 triangles, against 157 and 387,203 in the TypeScript game. Each sphere has its own material unless `&paints=8` shares 8 among them, as the TypeScript game shares its paints. The counts stay the same.
 
 The spike sits outside the gated workspace and its CI.
 

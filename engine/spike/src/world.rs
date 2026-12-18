@@ -87,22 +87,37 @@ pub fn spawn(mut commands: Commands, mut meshes: ResMut<Assets<Mesh>>, mut mater
     }
 }
 
-/// Adds `count` distinct spheres in a ring under the ceiling, so a frame time sample can match a draw and triangle load.
+/// Spheres that load a frame like the TypeScript garage: `count` distinct meshes in a ring under the ceiling.
+/// They cycle through `paints` shared materials, or each gets its own when `paints` is 0.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Clutter {
+    pub count: usize,
+    pub paints: usize,
+}
+
 pub fn clutter(
-    count: usize,
+    settings: Clutter,
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<Toon>>,
 ) {
+    let Clutter { count, paints } = settings;
+    #[allow(clippy::cast_precision_loss)]
+    let hue = |i: usize, of: usize| i as f32 / of.max(1) as f32 * 360.0;
+    let shared: Vec<_> = (0..paints)
+        .map(|i| materials.add(Toon::new(Color::hsl(hue(i, paints), 0.5, 0.6))))
+        .collect();
     for i in 0..count {
-        #[allow(clippy::cast_precision_loss)]
-        let angle = i as f32 / count.max(1) as f32 * std::f32::consts::TAU;
+        let angle = hue(i, count).to_radians();
         #[allow(clippy::cast_precision_loss)]
         let radius = 0.12 + 0.0001 * i as f32;
-        let mesh = Sphere::new(radius).mesh().uv(48, 29);
+        let paint = shared
+            .get(i % paints.max(1))
+            .cloned()
+            .unwrap_or_else(|| materials.add(Toon::new(Color::hsl(hue(i, count), 0.5, 0.6))));
         commands.spawn((
-            Mesh3d(meshes.add(mesh)),
-            MeshMaterial3d(materials.add(Toon::new(Color::hsl(angle.to_degrees(), 0.5, 0.6)))),
+            Mesh3d(meshes.add(Sphere::new(radius).mesh().uv(48, 29))),
+            MeshMaterial3d(paint),
             Transform::from_xyz(-0.14 + 2.4 * angle.sin(), 2.2, -1.62 + 2.4 * angle.cos()),
         ));
     }

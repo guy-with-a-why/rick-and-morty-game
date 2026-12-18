@@ -14,12 +14,18 @@ static ENTERED: AtomicBool = AtomicBool::new(false);
 fn start() {
     let Some(window) = web_sys::window() else { return };
     let search = window.location().search().unwrap_or_default();
-    let clutter = search
-        .trim_start_matches('?')
-        .split('&')
-        .find_map(|pair| pair.strip_prefix("clutter="))
-        .and_then(|n| n.parse().ok())
-        .unwrap_or(0);
+    let param = |name: &str| {
+        search
+            .trim_start_matches('?')
+            .split('&')
+            .find_map(|pair| pair.strip_prefix(name)?.strip_prefix('='))
+            .and_then(|n| n.parse().ok())
+            .unwrap_or(0)
+    };
+    let clutter = crate::world::Clutter {
+        count: param("clutter"),
+        paints: param("paints"),
+    };
     listen(&window);
     let mut app = App::new();
     app.add_plugins(DefaultPlugins.set(WindowPlugin {
