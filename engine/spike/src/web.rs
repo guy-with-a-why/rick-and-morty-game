@@ -33,7 +33,7 @@ fn start() {
     };
     listen(&window);
     let mut app = App::new();
-    app.add_plugins(DefaultPlugins.set(WindowPlugin {
+    let plugins = DefaultPlugins.set(WindowPlugin {
         primary_window: Some(Window {
             canvas: Some(String::from("#view")),
             fit_canvas_to_parent: true,
@@ -41,9 +41,23 @@ fn start() {
             ..default()
         }),
         ..default()
-    }))
-    // The canvas rarely holds focus, and Bevy runs an unfocused window on a timer that drifts against vsync.
-    .insert_resource(WinitSettings::continuous());
+    });
+    // `?full=1` keeps the plugins the spike never uses, for comparison.
+    let plugins = if param("full") == 1 {
+        plugins
+    } else {
+        plugins
+            .disable::<bevy::diagnostic::DiagnosticsPlugin>()
+            .disable::<bevy::state::app::StatesPlugin>()
+            .set(bevy::pbr::PbrPlugin {
+                prepass_enabled: false,
+                add_default_deferred_lighting_plugin: false,
+                ..default()
+            })
+    };
+    app.add_plugins(plugins)
+        // The canvas rarely holds focus, and Bevy runs an unfocused window on a timer that drifts against vsync.
+        .insert_resource(WinitSettings::continuous());
     super::build(&mut app, clutter);
     let backend = if cfg!(feature = "webgpu") {
         "webgpu"
