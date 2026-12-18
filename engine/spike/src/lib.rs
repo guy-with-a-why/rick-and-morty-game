@@ -11,6 +11,30 @@ use bevy::core_pipeline::tonemapping::Tonemapping;
 use bevy::prelude::*;
 use bevy_rapier3d::prelude::*;
 use garage_core::{CorePlugin, Telemetry};
+use std::sync::OnceLock;
+
+/// Features `?off=` switches off for profiling: `ink`, `msaa` and `hdr`.
+pub static OFF: OnceLock<Vec<String>> = OnceLock::new();
+
+fn off(feature: &str) -> bool {
+    OFF.get()
+        .is_some_and(|list| list.iter().any(|item| item == feature))
+}
+
+fn switch_off(mut commands: Commands, cameras: Query<Entity, With<Camera3d>>) {
+    for camera in &cameras {
+        let mut camera = commands.entity(camera);
+        if off("ink") {
+            camera.remove::<look::Ink>();
+        }
+        if off("hdr") {
+            camera.remove::<Hdr>();
+        }
+        if off("msaa") {
+            camera.insert(Msaa::Off);
+        }
+    }
+}
 
 /// The main camera and the portal camera share one projection, so the portal image lines up on screen.
 fn camera(order: isize) -> impl Bundle {
@@ -57,6 +81,7 @@ pub fn build(app: &mut App, clutter: world::Clutter) {
                 },
             ),
         )
+        .add_systems(PostStartup, switch_off)
         .add_systems(FixedUpdate, player::step.before(PhysicsSet::SyncBackend))
         .add_systems(
             Update,

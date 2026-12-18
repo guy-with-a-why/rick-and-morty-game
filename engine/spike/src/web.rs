@@ -22,6 +22,11 @@ fn start() {
             .and_then(|n| n.parse().ok())
             .unwrap_or(0)
     };
+    let list = search
+        .trim_start_matches('?')
+        .split('&')
+        .find_map(|pair| pair.strip_prefix("off="));
+    let _ = crate::OFF.set(list.unwrap_or_default().split(',').map(String::from).collect());
     let clutter = crate::world::Clutter {
         count: param("clutter"),
         paints: param("paints"),

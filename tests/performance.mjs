@@ -94,11 +94,13 @@ async function measure() {
           prev = now
         }
         // On WebGPU, a frame's cost adds its GPU time, read back after the sample, to its CPU time.
+        // On WebGL2 the GPU part is the wait inside `gl.finish()`, already in the cost.
         const gpu = (await window.gpuTimes?.()) ?? {}
         for (const frame of samples) {
-          frame.cpu = frame.cost
-          frame.gpu = gpu[frame.window] ?? 0
-          frame.cost += frame.gpu
+          const span = gpu[frame.window] ?? 0
+          frame.cpu = frame.cost - frame.wait
+          frame.gpu = frame.wait + span
+          frame.cost += span
         }
         // An interval with no draw calls is a frame the game dropped. It counts against the frame rate only.
         const drawn = samples.filter((frame) => frame.calls)
