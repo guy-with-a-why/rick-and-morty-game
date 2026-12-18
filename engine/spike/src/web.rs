@@ -2,6 +2,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use bevy::prelude::*;
 use bevy::window::WindowPlugin;
+use bevy::winit::WinitSettings;
 use garage_core::{RunState, Telemetry};
 use wasm_bindgen::prelude::*;
 
@@ -29,7 +30,9 @@ fn start() {
             ..default()
         }),
         ..default()
-    }));
+    }))
+    // The canvas rarely holds focus, and Bevy runs an unfocused window on a timer that drifts against vsync.
+    .insert_resource(WinitSettings::continuous());
     super::build(&mut app, clutter);
     let backend = if cfg!(feature = "webgpu") {
         "webgpu"
