@@ -30,6 +30,7 @@ fn start() {
     let clutter = crate::world::Clutter {
         count: param("clutter"),
         paints: param("paints"),
+        merge: param("merge") == 1,
     };
     listen(&window);
     let mut app = App::new();

@@ -72,18 +72,64 @@ fn colour(finish: &str) -> Color {
     Srgba::hex(hex).map_or(Color::WHITE, Color::from)
 }
 
-pub fn spawn(mut commands: Commands, mut meshes: ResMut<Assets<Mesh>>, mut materials: ResMut<Assets<Toon>>) {
-    let solids = GARAGE
+/// With `?merge=1`, static meshes that share a material become one mesh, while colliders stay one per solid.
+#[derive(Resource, Clone, Copy, Debug, Default)]
+pub struct Merge(pub bool);
+
+/// A mesh placed in the world.
+type Part = (Mesh, Transform);
+
+/// Joins meshes, each placed by its transform, into one mesh in world space.
+fn merged(parts: impl IntoIterator<Item = Part>) -> Option<Mesh> {
+    parts
+        .into_iter()
+        .map(|(mesh, at)| mesh.transformed_by(at))
+        .reduce(|mut all, part| {
+            let _ = all.merge(&part);
+            all
+        })
+}
+
+pub fn spawn(
+    merge: Res<Merge>,
+    mut commands: Commands,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<Toon>>,
+) {
+    let solids: Vec<_> = GARAGE
         .iter()
         .map(|s| (*s, Vec3::ZERO))
-        .chain(LAB_ROOM.iter().map(|s| (*s, LAB)));
-    for ((x, y, z, w, h, d, finish), origin) in solids {
-        commands.spawn((
-            Mesh3d(meshes.add(Cuboid::new(w, h, d))),
-            MeshMaterial3d(materials.add(Toon::new(colour(finish)))),
-            Transform::from_translation(origin + Vec3::new(x, y, z)),
-            Collider::cuboid(w / 2.0, h / 2.0, d / 2.0),
-        ));
+        .chain(LAB_ROOM.iter().map(|s| (*s, LAB)))
+        .collect();
+    if !merge.0 {
+        for ((x, y, z, w, h, d, finish), origin) in solids {
+            commands.spawn((
+                Mesh3d(meshes.add(Cuboid::new(w, h, d))),
+                MeshMaterial3d(materials.add(Toon::new(colour(finish)))),
+                Transform::from_translation(origin + Vec3::new(x, y, z)),
+                Collider::cuboid(w / 2.0, h / 2.0, d / 2.0),
+            ));
+        }
+        return;
+    }
+    let mut groups: Vec<(&str, Vec3, Vec<Part>)> = Vec::new();
+    for &((x, y, z, w, h, d, finish), origin) in &solids {
+        let at = Transform::from_translation(origin + Vec3::new(x, y, z));
+        commands.spawn((at, Collider::cuboid(w / 2.0, h / 2.0, d / 2.0)));
+        let part = (Cuboid::new(w, h, d).into(), at);
+        match groups.iter_mut().find(|(f, o, _)| *f == finish && *o == origin) {
+            Some((_, _, parts)) => parts.push(part),
+            None => groups.push((finish, origin, vec![part])),
+        }
+    }
+    for (finish, _, parts) in groups {
+        if let Some(mesh) = merged(parts) {
+            commands.spawn((
+                Mesh3d(meshes.add(mesh)),
+                MeshMaterial3d(materials.add(Toon::new(colour(finish)))),
+                Transform::IDENTITY,
+            ));
+        }
     }
 }
 
@@ -93,6 +139,7 @@ pub fn spawn(mut commands: Commands, mut meshes: ResMut<Assets<Mesh>>, mut mater
 pub struct Clutter {
     pub count: usize,
     pub paints: usize,
+    pub merge: bool,
 }
 
 pub fn clutter(
@@ -101,24 +148,37 @@ pub fn clutter(
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<Toon>>,
 ) {
-    let Clutter { count, paints } = settings;
+    let Clutter { count, paints, merge } = settings;
     #[allow(clippy::cast_precision_loss)]
     let hue = |i: usize, of: usize| i as f32 / of.max(1) as f32 * 360.0;
     let shared: Vec<_> = (0..paints)
         .map(|i| materials.add(Toon::new(Color::hsl(hue(i, paints), 0.5, 0.6))))
         .collect();
-    for i in 0..count {
+    let sphere = |i: usize| {
         let angle = hue(i, count).to_radians();
         #[allow(clippy::cast_precision_loss)]
         let radius = 0.12 + 0.0001 * i as f32;
+        let at = Transform::from_xyz(-0.14 + 2.4 * angle.sin(), 2.2, -1.62 + 2.4 * angle.cos());
+        (Sphere::new(radius).mesh().uv(48, 29), at)
+    };
+    if merge && paints > 0 {
+        for (p, paint) in shared.iter().enumerate() {
+            if let Some(mesh) = merged((p..count).step_by(paints).map(sphere)) {
+                commands.spawn((
+                    Mesh3d(meshes.add(mesh)),
+                    MeshMaterial3d(paint.clone()),
+                    Transform::IDENTITY,
+                ));
+            }
+        }
+        return;
+    }
+    for i in 0..count {
         let paint = shared
             .get(i % paints.max(1))
             .cloned()
             .unwrap_or_else(|| materials.add(Toon::new(Color::hsl(hue(i, count), 0.5, 0.6))));
-        commands.spawn((
-            Mesh3d(meshes.add(Sphere::new(radius).mesh().uv(48, 29))),
-            MeshMaterial3d(paint),
-            Transform::from_xyz(-0.14 + 2.4 * angle.sin(), 2.2, -1.62 + 2.4 * angle.cos()),
-        ));
+        let (mesh, at) = sphere(i);
+        commands.spawn((Mesh3d(meshes.add(mesh)), MeshMaterial3d(paint), at));
     }
 }
