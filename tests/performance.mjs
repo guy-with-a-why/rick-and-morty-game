@@ -4,6 +4,7 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import { power } from './power.mjs'
 import { countDraws } from './gpu-count.mjs'
+import { timeGpuPasses } from './gpu-time.mjs'
 import { field, settled } from './telemetry.mjs'
 
 // A short, repeatable rendering sample, separate from the traversal tests.
@@ -33,6 +34,7 @@ async function measure() {
   page.on('console', (msg) => {
     if (msg.type() === 'error') errors.push(new Error(msg.text()))
   })
+  await page.addInitScript(timeGpuPasses)
   await page.addInitScript(countDraws)
   const start = Date.now()
   // QUERY adds parameters, such as `&clutter=140` for the spike.
@@ -91,6 +93,13 @@ async function measure() {
           samples.push({ ms: now - prev, ...window.resetStats() })
           prev = now
         }
+        // On WebGPU, a frame's cost adds its GPU time, read back after the sample, to its CPU time.
+        const gpu = (await window.gpuTimes?.()) ?? {}
+        for (const frame of samples) {
+          frame.cpu = frame.cost
+          frame.gpu = gpu[frame.window] ?? 0
+          frame.cost += frame.gpu
+        }
         // An interval with no draw calls is a frame the game dropped. It counts against the frame rate only.
         const drawn = samples.filter((frame) => frame.calls)
         if (!drawn.length || drawn.some((frame) => !frame.triangles)) throw new Error('No geometry rendered during sample')
@@ -106,6 +115,9 @@ async function measure() {
           triangles: Math.round(percentile('triangles', 0.5)),
           draws: percentile('calls', 0.5),
           indirect: percentile('indirect', 0.5),
+          gpuTimed: drawn.filter((frame) => frame.window in gpu).length,
+          cpuP95Ms: +percentile('cpu', 0.95).toFixed(1),
+          gpuP95Ms: +percentile('gpu', 0.95).toFixed(1),
         }
       },
       { yaw, pitch, sweep, frames, warm },

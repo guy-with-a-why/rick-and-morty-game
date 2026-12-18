@@ -1,15 +1,15 @@
 // An init script that counts draw calls and triangles for WebGL2 and WebGPU, and times each frame's cost.
 // Triangles count triangle lists only. Indirect draws hide their counts, so they are counted apart.
-// Cost runs from the start of a frame's animation callbacks until the GPU finishes them:
-// `gl.finish()` for WebGL2, `onSubmittedWorkDone()` for WebGPU.
-// `window.resetStats()` returns the totals since the last call and starts again.
+// On WebGL2, cost runs from the start of a frame's animation callbacks until `gl.finish()` returns.
+// On WebGPU it covers the callbacks alone. `tests/gpu-time.mjs` times the GPU work, added once it is read back.
+// `window.resetStats()` returns the totals since the last call and starts again. `window` numbers the
+// GPU timing window it closes, when `tests/gpu-time.mjs` is installed.
 export function countDraws() {
   let calls = 0,
     triangles = 0,
     indirect = 0,
     cost = 0,
-    context,
-    queue
+    context
   const proto = WebGL2RenderingContext.prototype
   for (const key of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced']) {
     const draw = proto[key]
@@ -56,25 +56,17 @@ export function countDraws() {
         return draw.apply(this, args)
       }
     }
-    const submit = GPUQueue.prototype.submit
-    GPUQueue.prototype.submit = function (buffers) {
-      queue = this
-      return submit.call(this, buffers)
-    }
   }
   const frame = window.requestAnimationFrame.bind(window)
   window.requestAnimationFrame = (callback) =>
     frame((now) => {
       const start = performance.now()
       callback(now)
-      if (queue && !context) queue.onSubmittedWorkDone().then(() => (cost += performance.now() - start))
-      else {
-        context?.finish()
-        cost += performance.now() - start
-      }
+      context?.finish()
+      cost += performance.now() - start
     })
   window.resetStats = () => {
-    const result = { calls, triangles, indirect, cost }
+    const result = { calls, triangles, indirect, cost, window: window.closeGpuWindow?.() }
     calls = triangles = indirect = cost = 0
     return result
   }
