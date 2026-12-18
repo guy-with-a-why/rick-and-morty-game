@@ -3,7 +3,7 @@
 name = "garage-spike"
 version = "0.0.0"
 edition = "2024"
-rust-version = "1.97.1"
+rust-version = "1.100.0"
 license = "MIT"
 publish = false
 

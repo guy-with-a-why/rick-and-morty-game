@@ -12,8 +12,3 @@ workspace = true
 
 [dependencies]
 bevy.workspace = true
-garage-core.workspace = true
-garage-physics.workspace = true
-garage-render.workspace = true
-garage-audio.workspace = true
-garage-world.workspace = true

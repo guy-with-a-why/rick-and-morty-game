@@ -2592,11 +2592,6 @@ name = "garage-actors"
 version = "0.0.0"
 dependencies = [
  "bevy",
- "garage-audio",
- "garage-core",
- "garage-physics",
- "garage-render",
- "garage-world",
 ]
 
 [[package]]
@@ -2604,7 +2599,6 @@ name = "garage-audio"
 version = "0.0.0"
 dependencies = [
  "bevy",
- "garage-core",
 ]
 
 [[package]]
@@ -2621,7 +2615,6 @@ name = "garage-physics"
 version = "0.0.0"
 dependencies = [
  "bevy",
- "garage-core",
 ]
 
 [[package]]
@@ -2646,7 +2639,6 @@ name = "garage-render"
 version = "0.0.0"
 dependencies = [
  "bevy",
- "garage-core",
 ]
 
 [[package]]
@@ -2654,7 +2646,6 @@ name = "garage-ui"
 version = "0.0.0"
 dependencies = [
  "bevy",
- "garage-core",
 ]
 
 [[package]]
@@ -2662,10 +2653,6 @@ name = "garage-world"
 version = "0.0.0"
 dependencies = [
  "bevy",
- "garage-audio",
- "garage-core",
- "garage-physics",
- "garage-render",
 ]
 
 [[package]]
